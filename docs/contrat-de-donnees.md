@@ -17,7 +17,7 @@ rappels se fait sur ce fichier.
 | Colonne | Type | Règle |
 | --- | --- | --- |
 | `numero_fiche` | `string` | clé unique, vérifiée à l'écriture |
-| `date_publication` | `datetime64[ns]` | sans fuseau ; la source est en UTC, on retire le fuseau après conversion |
+| `date_publication` | `datetime64` | sans fuseau ; la source est en UTC, on retire le fuseau après conversion. Parquet le relit en millisecondes, ce qui ne change rien aux calculs |
 | `annee` | `int16` | dérivée de `date_publication` |
 | `mois` | `string` | format `AAAA-MM`, pour trier sans ambiguïté |
 | `categorie_produit` | `category` | 10 modalités, inchangées |
@@ -29,9 +29,11 @@ rappels se fait sur ce fichier.
 | `a_rapporter` / `a_detruire` / `a_contacter` | `boolean` | lus dans `conduites_a_tenir_par_le_consommateur`, mêmes nuls |
 | `zone_nationale` | `boolean` | vrai si `zone_geographique_de_vente` vaut `france entière` |
 | `zones` | `list<string>` | zones locales dépilées sur `\|`, vide si nationale |
-| `date_fin_commercialisation` | `datetime64[ns]` | nulle si absente |
-| `delai_rappel_jours` | `Int32` | `date_publication − date_fin_commercialisation` ; nul si négatif ou supérieur à 3 650 |
-| `fiche_complete` | `boolean` | faux pour les 2 192 fiches en `numero_version = 0`, dont tous les champs métier sont vides |
+| `date_fin_commercialisation` | `datetime64` | nulle si absente ; 4 456 fiches n'en ont pas |
+| `delai_rappel_jours` | `Int32` | `date_publication − date_fin_commercialisation` ; nul si négatif ou supérieur à 3 650, ce qui écarte 862 saisies incohérentes |
+| `fiche_complete` | `boolean` | faux pour les fiches en `numero_version = 0`, dont tous les champs métier sont vides : 1 954 après le filtre de période |
+| `nb_produits_gtin` | `Int32` | produits à code-barres rattachés à la fiche (EF-06), 0 si aucun |
+| `a_code_barres` | `boolean` | faux pour 6 361 fiches : une jointure interne les perdrait (ANO-01) |
 
 ### Deux règles qui ne se négocient pas
 
