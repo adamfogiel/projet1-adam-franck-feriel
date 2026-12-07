@@ -317,9 +317,9 @@ def main() -> None:
         st.caption("Rappels par année, et part due à la listeria — Q4")
         st.pyplot(figure_annees(par_annee))
         st.caption(
-            f"La barre {derniere_annee} couvre une année **en cours**, arrêtée "
-            "à la dernière extraction : elle ne se compare pas aux années "
-            f"pleines. Source : {SOURCE}"
+            f"Le segment en pointillés mène à {derniere_annee}, année **en "
+            "cours** arrêtée à la dernière extraction : ce point ne se compare "
+            f"pas aux années pleines. Source : {SOURCE}"
         )
 
     # --- Q5 : le détail sous la famille dominante ---
