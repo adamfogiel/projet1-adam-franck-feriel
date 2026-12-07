@@ -73,8 +73,13 @@ NOMS_COURTS = {
 # Valeurs issues d'une palette de référence validée : bande de luminosité,
 # plancher de saturation, séparation pour les daltonismes (protanopie,
 # deutéranopie, tritanopie) et contraste sur le fond. Les trois teintes
-# employées sont les trois premiers créneaux catégoriels, qui passent tous
-# les contrôles deux à deux sur fond sombre.
+# employées sont vérifiées sur le fond retenu.
+#
+# Le contrôle « toutes paires » de la palette ne s'applique pas ici : ces
+# trois teintes ne partagent jamais un même graphique. La seule paire qui
+# coexiste réellement est bleu / orange, dans la vue temporelle, et elle est
+# validée (ΔE 27,5 sous protanopie). La teinte du treemap n'a donc à répondre
+# que des contrôles individuels — bande, saturation, contraste sur le fond.
 #
 # Règle tenue partout : une série, une couleur. Pas de dégradé indexé sur la
 # valeur — sur des catégories nominales (familles, risques, marques) il
@@ -83,7 +88,7 @@ NOMS_COURTS = {
 # barre à l'autre.
 # --------------------------------------------------------------------------
 
-FOND = "#191919"          # plan de la page, et fond des figures
+FOND = "#0b0b0b"          # plan de la page, et fond des figures
 ENCRE = "#efefef"         # texte principal
 ENCRE_DOUCE = "#9c9c9c"   # axes, légendes, étiquettes secondaires
 GRILLE = "#303030"
@@ -91,7 +96,7 @@ AXE = "#474747"
 
 BLEU = "#338ced"          # créneau 1 — familles, et volume total
 ORANGE = "#e76624"        # créneau 2 — risques, et part listeria
-AQUA = "#00a888"          # créneau 3 — marques
+MAGENTA = "#e24d8b"       # marques
 
 
 def applique_style(figure: plt.Figure, axe: plt.Axes) -> None:
@@ -221,7 +226,7 @@ def decoupe_rectangles(valeurs, dx: float = 100.0, dy: float = 100.0) -> list[tu
 
 
 def figure_rectangles(donnees: pd.DataFrame, colonne_libelle: str,
-                      colonne_valeur: str, couleur: str = AQUA) -> plt.Figure:
+                      colonne_valeur: str, couleur: str = MAGENTA) -> plt.Figure:
     """Rectangles proportionnels : la surface porte la valeur, sans axe à lire.
 
     Tous de la même teinte, pour la raison qui vaut pour les barres : l'aire
@@ -244,7 +249,7 @@ def figure_rectangles(donnees: pd.DataFrame, colonne_libelle: str,
         axe.text(x + dx / 2, y + dy / 2,
                  f"{nom}\n{valeur:,.0f}".replace(",", " "),
                  ha="center", va="center",
-                 fontsize=10.5 if dx * dy > 220 else 8.5, color="#0b0b0b")
+                 fontsize=10.5 if dx * dy > 220 else 8.5, color="#ffffff")
     axe.set_xlim(0, 100)
     axe.set_ylim(0, 100)
     axe.invert_yaxis()

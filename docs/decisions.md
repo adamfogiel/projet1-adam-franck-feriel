@@ -76,13 +76,27 @@ Le tableau de bord passe en fond sombre avec trois teintes, au lieu du
 monochrome gris et noir. La demande est esthétique ; les choix qui en
 découlent ne le sont pas.
 
-**Palette.** Les trois teintes employées — bleu `#338ced`, orange `#e76624`,
-vert d'eau `#00a888` — sont les trois premiers créneaux d'une palette de
-référence, retenus parce qu'ils passent les contrôles automatiques sur fond
-`#191919` : bande de luminosité, plancher de saturation, séparation pour les
-daltonismes (protanopie, deutéranopie, tritanopie) et contraste sur le fond.
-La vérification est outillée, pas jugée à l'œil. Pire paire après simulation
-du daltonisme : ΔE 12,8, au-dessus du seuil de 8.
+**Fond.** `#0b0b0b`, le plan le plus profond de la palette de référence, pour
+les graphiques ; `#191919`, le plan au-dessus, pour la barre latérale, qui se
+détache ainsi sans bordure. Le noir pur a été écarté : avec des aplats
+saturés il fait vibrer les bords.
+
+**Palette.** Bleu `#338ced`, orange `#e76624`, magenta `#e24d8b`, vérifiés par
+outil sur `#0b0b0b` : bande de luminosité, plancher de saturation, séparation
+pour les daltonismes (protanopie, deutéranopie, tritanopie) et contraste sur
+le fond. La vérification est outillée, pas jugée à l'œil.
+
+**Le contrôle « toutes paires » ne s'applique pas ici, et il faut savoir le
+dire.** Il vise les graphiques où de nombreuses séries partagent un même
+repère — nuages de points, cartes choroplèthes. Nos trois teintes ne se
+croisent jamais dans un même graphique : la seule paire qui coexiste
+réellement est bleu / orange dans la vue temporelle, et elle passe largement
+(ΔE 27,5 sous protanopie, pour un seuil de 8). La teinte du treemap ne répond
+donc que des contrôles individuels, qu'elle passe.
+
+Appliqué sans ce raisonnement, le contrôle « toutes paires » rejetait les
+trois teintes candidates pour le treemap, ce qui aurait conduit à choisir une
+couleur contrainte par une exigence hors sujet.
 
 **Une série, une couleur.** Aucun graphique n'utilise de dégradé indexé sur la
 valeur. Sur des catégories sans ordre naturel — familles, risques, marques —

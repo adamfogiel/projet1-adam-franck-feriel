@@ -1,14 +1,14 @@
-# Thème sombre figé. Les figures Matplotlib sont rendues sur le même fond que
-# la page : sans ce fichier, un poste en mode clair afficherait des cadres
-# sombres sur fond blanc, et l'inverse sur un poste en mode sombre.
+# Thème sombre figé. Les figures Matplotlib sont rendues sur le fond exact de
+# la page : sans ce fichier, un poste réglé en mode clair afficherait des
+# figures sombres sur fond blanc le jour de la démonstration.
 #
-# Les valeurs viennent de la palette de référence validée (voir
-# docs/decisions.md) : plan de page #191919, plan secondaire #0b0b0b,
-# encre #efefef, accent = premier créneau catégoriel.
+# Le fond est le plan le plus profond de la palette de référence. La barre
+# latérale prend le plan au-dessus, pour se détacher de la zone des
+# graphiques sans introduire de bordure. Voir docs/decisions.md.
 [theme]
 base = "dark"
-backgroundColor = "#191919"
-secondaryBackgroundColor = "#0b0b0b"
+backgroundColor = "#0b0b0b"
+secondaryBackgroundColor = "#191919"
 textColor = "#efefef"
 primaryColor = "#338ced"
 font = "sans serif"
