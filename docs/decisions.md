@@ -81,8 +81,8 @@ les graphiques ; `#191919`, le plan au-dessus, pour la barre latérale, qui se
 détache ainsi sans bordure. Le noir pur a été écarté : avec des aplats
 saturés il fait vibrer les bords.
 
-**Palette.** Bleu `#338ced`, orange `#e76624`, et une rampe framboise pour le
-treemap, vérifiés par outil sur `#0b0b0b` : bande de luminosité, plancher de
+**Palette.** Deux teintes, bleu `#338ced` et orange `#e76624`, vérifiées par
+outil sur `#0b0b0b` : bande de luminosité, plancher de
 saturation, séparation pour les daltonismes (protanopie, deutéranopie,
 tritanopie) et contraste sur le fond. La vérification est outillée, pas jugée
 à l'œil.
@@ -110,8 +110,8 @@ Les sous-catégories alimentaires reprennent le bleu des familles : ce bloc est
 un zoom du premier, la teinte le dit.
 
 **Le treemap des marques fait exception, et c'est un choix.** Il porte un
-dégradé framboise à cinq paliers, du plus clair au plus foncé, la marque la
-plus rappelée étant la plus foncée.
+dégradé à cinq paliers, du plus clair au plus foncé, la marque la plus
+rappelée étant la plus foncée.
 
 La règle ci-dessus vise les graphiques à barres, où la longueur se lit sur un
 axe et sur une ligne de base commune. Le treemap n'a ni l'un ni l'autre :
@@ -124,8 +124,23 @@ Cinq paliers et non dix : à dix nuances, l'écart de luminosité entre deux
 voisines tombe à 0,045 pour un plancher de perception de 0,06 — mesuré, pas
 estimé. Deux rectangles voisins auraient alors la même teinte et le dégradé ne
 dirait rien. La rampe retenue passe les quatre contrôles sur `#0b0b0b` :
-luminosité monotone, écarts suffisants, teinte unique (14°), et palier le plus
-foncé à 3,45:1 sur le fond.
+luminosité monotone, écarts suffisants, teinte unique (4°), et palier le plus
+foncé à 2,50:1 sur le fond.
+
+**Le dégradé est bleu, et l'orange a été écarté pour une raison de sens.**
+Une rampe framboise avait d'abord été retenue, puis abandonnée : elle
+introduisait une troisième teinte qui ne disait rien. La rampe actuelle est le
+bleu de la page décliné en clarté — même teinte à quatre degrés près, palier
+médian égal à `BLEU`. Le treemap prolonge ainsi la couleur des familles, et le
+lien est juste : les deux vues répondent à « ce qui est rappelé », quand
+l'orange répond à « pourquoi ».
+
+L'orange porte le danger dans cette page : risques encourus, part de la
+listeria. Peindre les marques en orange les aurait rangées du côté du danger,
+exactement le contresens que la limite affichée sous le graphique combat — une
+marque très présente en rayon a mécaniquement plus de rappels, et ce classement
+ne mesure pas une dangerosité. Une couleur qui contredit la légende est une
+erreur de fond, pas d'esthétique.
 
 Les libellés changent d'encre selon le palier : blanc sur les trois paliers
 foncés, `#101010` sur les deux clairs, le seuil étant la luminance WCAG. Écrit

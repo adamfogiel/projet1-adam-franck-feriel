@@ -104,11 +104,20 @@ AXE = "#474747"
 BLEU = "#338ced"          # créneau 1 — familles, et volume total
 ORANGE = "#e76624"        # créneau 2 — risques, et part listeria
 
-#: Rampe framboise du treemap des marques, du palier le plus clair au plus
-#: foncé. Cinq paliers et pas dix : à dix nuances, l'écart de luminosité entre
-#: deux voisines tombe sous le seuil de perception et le dégradé ne dit plus
-#: rien. Le palier le plus foncé reste à 3,45:1 sur le fond, donc visible.
-FRAMBOISE = ["#dfcfe6", "#cda3cf", "#da70b5", "#e62d8d", "#c91054"]
+#: Rampe du treemap des marques, du palier le plus clair au plus foncé.
+#:
+#: C'est le bleu de la page décliné en clarté : même teinte à quatre degrés
+#: près, et un palier médian qui vaut `BLEU`. Le treemap n'introduit donc pas
+#: une quatrième couleur, il prolonge celle des familles — le lien est juste,
+#: les deux vues répondent à « ce qui est rappelé », quand l'orange répond à
+#: « pourquoi ». L'orange était d'ailleurs exclu : il porte le danger dans
+#: cette page, et peindre les marques en danger contredirait la limite
+#: affichée sous le graphique, qui dit que ce classement n'en mesure pas.
+#:
+#: Cinq paliers et pas dix : à dix nuances, l'écart de luminosité entre deux
+#: voisines tombe sous le seuil de perception et le dégradé ne dit plus rien.
+#: Le palier le plus foncé reste à 2,50:1 sur le fond, donc visible.
+RAMPE_MARQUES = ["#c7dffa", "#85baf4", "#3f93ee", "#1371d8", "#0e519b"]
 
 
 def encre_sur(aplat: str) -> str:
@@ -266,7 +275,7 @@ def figure_rectangles(donnees: pd.DataFrame, colonne_libelle: str,
     affichées il vaudrait « 19 % » pour un dixième des rappels, et serait lu
     comme une part de l'ensemble. Le cadrage est donné en sous-titre.
     """
-    rampe = rampe or FRAMBOISE
+    rampe = rampe or RAMPE_MARQUES
     valeurs = donnees[colonne_valeur].tolist()
     libelles = donnees[colonne_libelle].astype(str).tolist()
     # Du plus foncé au plus clair : le rang 0 est le plus gros rectangle.
