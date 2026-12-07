@@ -59,6 +59,7 @@ de bord n'appelle que celles-là et ne calcule rien lui-même (QC-03).
 | `rappels_par_categorie(df)` | 1 ligne par catégorie | `categorie`, `rappels`, `part` |
 | `sous_categories(df, categorie, n)` | n lignes | `sous_categorie`, `rappels` |
 | `risques_dominants(df, n)` | n lignes | `risque`, `rappels`, `part` |
+| `nombre_de_marques(df)` | un entier | `marque_produit` |
 | `marques_recurrentes(df, n)` | n lignes | `marque`, `rappels`, `categorie_dominante`, `risque_dominant` |
 
 Chaque fonction reçoit le DataFrame **déjà filtré** par le tableau de bord :

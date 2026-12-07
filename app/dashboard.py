@@ -21,6 +21,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
+from matplotlib.patches import Rectangle
 import seaborn as sns
 import streamlit as st
 
@@ -48,6 +49,11 @@ LIMITES = [
     "Un classement de marques nomme des entreprises réelles. Une marque très "
     "présente en rayon a mécaniquement plus de rappels : ce n'est **pas** un "
     "palmarès de la dangerosité.",
+    "Les graphies d'une même enseigne sont **regroupées** (Carrefour en comptait "
+    "52, Leclerc 96). Sans ce traitement le classement mesurait la tenue du "
+    "formulaire : Carrefour, première marque du jeu, n'y figurait pas. Le "
+    "regroupement ne couvre que les enseignes connues ; une marque de fabricant "
+    "éclatée reste sous-comptée.",
 ]
 
 #: Abréviations des libellés de risque, pour le bandeau d'indicateurs où la
@@ -102,6 +108,102 @@ def figure_barres(donnees: pd.DataFrame, colonne_libelle: str, colonne_valeur: s
     for i, valeur in enumerate(donnees[colonne_valeur]):
         axe.text(valeur, i, f" {valeur:,.0f}".replace(",", " "), va="center", fontsize=9)
     axe.margins(x=0.14)
+    figure.tight_layout()
+    return figure
+
+
+def _pose_rangee(tailles: list[float], x: float, y: float,
+                 dx: float, dy: float) -> list[tuple]:
+    """Range une série de parts le long du côté le plus court du rectangle."""
+    if dx >= dy:
+        largeur = sum(tailles) / dy
+        curseur, rects = y, []
+        for taille in tailles:
+            rects.append((x, curseur, largeur, taille / largeur))
+            curseur += taille / largeur
+    else:
+        hauteur = sum(tailles) / dx
+        curseur, rects = x, []
+        for taille in tailles:
+            rects.append((curseur, y, taille / hauteur, hauteur))
+            curseur += taille / hauteur
+    return rects
+
+
+def _reste(tailles: list[float], x: float, y: float,
+           dx: float, dy: float) -> tuple:
+    """Rectangle restant une fois la rangée posée."""
+    if dx >= dy:
+        largeur = sum(tailles) / dy
+        return (x + largeur, y, dx - largeur, dy)
+    hauteur = sum(tailles) / dx
+    return (x, y + hauteur, dx, dy - hauteur)
+
+
+def _pire_rapport(tailles: list[float], x: float, y: float,
+                  dx: float, dy: float) -> float:
+    """Rapport hauteur/largeur du rectangle le plus allongé de la rangée."""
+    return max(max(w / h, h / w) for _, _, w, h in _pose_rangee(tailles, x, y, dx, dy))
+
+
+def decoupe_rectangles(valeurs, dx: float = 100.0, dy: float = 100.0) -> list[tuple]:
+    """Découpe un rectangle en parts d'aire proportionnelle aux valeurs.
+
+    Algorithme « squarified » : on allonge une rangée tant que cela rend les
+    rectangles moins étirés, puis on recommence sur ce qui reste. Écrit ici
+    plutôt qu'importé, pour ne pas ajouter au socle une dépendance que le
+    cahier des charges ne nomme pas (ET-02).
+    """
+    tailles = [float(v) for v in valeurs]
+    facteur = dx * dy / sum(tailles)
+    tailles = [t * facteur for t in tailles]
+
+    def recurse(restantes, x, y, dx, dy):
+        if not restantes:
+            return []
+        if len(restantes) == 1:
+            return _pose_rangee(restantes, x, y, dx, dy)
+        i = 1
+        while (i < len(restantes)
+               and _pire_rapport(restantes[:i], x, y, dx, dy)
+               >= _pire_rapport(restantes[:i + 1], x, y, dx, dy)):
+            i += 1
+        return (_pose_rangee(restantes[:i], x, y, dx, dy)
+                + recurse(restantes[i:], *_reste(restantes[:i], x, y, dx, dy)))
+
+    return recurse(tailles, 0.0, 0.0, dx, dy)
+
+
+def figure_rectangles(donnees: pd.DataFrame, colonne_libelle: str,
+                      colonne_valeur: str) -> plt.Figure:
+    """Rectangles proportionnels : la surface porte la valeur, sans axe à lire.
+
+    Choisi pour le classement des marques parce qu'il se lit sans décoder
+    d'échelle. Aucun pourcentage n'est écrit dans les rectangles : rapporté
+    aux seules marques affichées il vaudrait « 19 % » pour un dixième des
+    rappels, et serait lu comme une part de l'ensemble. Le cadrage est donné
+    en sous-titre, où il ne peut pas être confondu.
+    """
+    valeurs = donnees[colonne_valeur].tolist()
+    libelles = donnees[colonne_libelle].astype(str).tolist()
+    maxi = max(valeurs)
+
+    figure, axe = plt.subplots(figsize=(7, 4.4))
+    for (x, y, dx, dy), nom, valeur in zip(decoupe_rectangles(valeurs), libelles, valeurs):
+        ton = 0.88 - 0.78 * (valeur / maxi)      # plus la part est grosse, plus c'est foncé
+        axe.add_patch(Rectangle((x, y), dx, dy, facecolor=str(ton),
+                                edgecolor="white", linewidth=2))
+        if dx * dy < 24:                          # trop petit pour accueillir un texte
+            continue
+        axe.text(x + dx / 2, y + dy / 2,
+                 f"{nom}\n{valeur:,.0f}".replace(",", " "),
+                 ha="center", va="center",
+                 fontsize=10.5 if dx * dy > 220 else 8.5,
+                 color="white" if ton < 0.45 else NOIR)
+    axe.set_xlim(0, 100)
+    axe.set_ylim(0, 100)
+    axe.invert_yaxis()
+    axe.axis("off")
     figure.tight_layout()
     return figure
 
@@ -291,9 +393,19 @@ def main() -> None:
             premiere = marques.iloc[0]
             st.markdown(f"#### {premiere['marque'].capitalize()} est la marque la "
                         f"plus souvent rappelée : {premiere['rappels']} fois")
-            st.caption("Marques les plus souvent rappelées, hors mentions vides — Q3")
-            st.pyplot(figure_barres(marques, "marque", "rappels",
-                                    "rappels publiés (nombre de fiches)"))
+            distinctes = indicators.nombre_de_marques(vue)
+            cumul = int(marques["rappels"].sum())
+            # Les nombres sont mis en forme un par un : appliquer le
+            # remplacement à la phrase entière effacerait ses virgules.
+            st.caption(
+                f"Sur {distinctes:,} marques citées".replace(",", " ")
+                + " — ces dix-là totalisent "
+                + f"{cumul:,} rappels".replace(",", " ")
+                + f", soit {100 * cumul / len(vue):.0f} % de l'ensemble. "
+                "La surface de chaque rectangle est proportionnelle au nombre "
+                "de rappels — Q3"
+            )
+            st.pyplot(figure_rectangles(marques, "marque", "rappels"))
             st.caption(
                 "Une enseigne rappelle pour toute sa gamme : un rang élevé signale "
                 "une forte présence en rayon, pas une marque plus dangereuse. "

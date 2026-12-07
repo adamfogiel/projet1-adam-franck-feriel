@@ -183,6 +183,16 @@ def risques_dominants(df: pd.DataFrame, n: int = 10) -> pd.DataFrame:
     })
 
 
+def nombre_de_marques(df: pd.DataFrame) -> int:
+    """Nombre de marques distinctes citées, mentions vides exclues.
+
+    Sert à cadrer le classement : sans ce chiffre, dix rectangles donnent
+    l'impression que dix marques se partagent les rappels, alors qu'il en
+    existe des milliers et que les dix premières en pèsent une fraction.
+    """
+    return int(df["marque_produit"].nunique())
+
+
 def marques_recurrentes(df: pd.DataFrame, n: int = 15) -> pd.DataFrame:
     """Les n marques les plus souvent rappelées, avec leur contexte (EF-04).
 
