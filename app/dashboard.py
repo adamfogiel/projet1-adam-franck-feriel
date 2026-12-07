@@ -411,24 +411,59 @@ def main() -> None:
         st.stop()
 
     # --- Indicateurs clés en tête (TB-01) ---
+    #
+    # Chaque libellé dit ce que le chiffre signifie pour un consommateur, et
+    # non le nom du champ source. Il reste vrai sous filtre : « dont produits
+    # alimentaires » se lit encore quand la sélection n'en contient aucun,
+    # alors qu'une formule comme « dans votre assiette » devenait absurde
+    # au-dessus d'un 0 % obtenu en filtrant sur l'automobile.
+    #
+    # L'infobulle porte ce que le libellé ne peut pas dire sans s'allonger :
+    # le dénominateur réel, les libellés source, et la limite de lecture.
+    # Elle n'est pas un confort : sur cinq colonnes, Streamlit tronque un
+    # libellé au-delà d'environ vingt-cinq caractères, en coupant la fin.
+    # Un libellé qui portait « — 19 % des rappels » perdait sa part à
+    # l'affichage. Les cinq tiennent donc sous cette limite, mesurée.
     cles = indicators.indicateurs_cles(vue).iloc[0]
     colonnes = st.columns(5)
-    colonnes[0].metric("Rappels publiés", f"{cles['total']:,.0f}".replace(",", " "),
-                       f"{cles['evolution_12_mois']:+.0f} % sur 12 mois")
-    colonnes[1].metric("Dans votre assiette", f"{cles['part_alimentaire']:.0f} %")
-    colonnes[2].metric(f"Risque n° 1 — {cles['part_risque_n1']:.0f} % des rappels",
-                       nom_court(str(cles["risque_n1"])),
-                       help=f"Libellé source : {cles['risque_n1']}")
-    colonnes[3].metric("Remboursement prévu", f"{cles['part_rembourse']:.0f} %")
-    colonnes[4].metric("Rappel tardif (> 1 mois)", f"{cles['part_tardif']:.0f} %")
+    colonnes[0].metric(
+        "Alertes publiées", f"{cles['total']:,.0f}".replace(",", " "),
+        f"{cles['evolution_12_mois']:+.0f} % sur 12 mois",
+        help="Une fiche de rappel, un décompte. On mesure les alertes "
+             "publiées, pas les produits défectueux : une hausse peut venir "
+             "d'un renforcement des contrôles.",
+    )
+    colonnes[1].metric(
+        "Rappels alimentaires", f"{cles['part_alimentaire']:.0f} %",
+        help="Part des rappels qui portent sur un aliment. Les autres "
+             "familles sont l'automobile, les appareils électriques, les "
+             "articles pour enfants, l'hygiène et les produits d'entretien.",
+    )
+    colonnes[2].metric(
+        f"Danger n° 1 — {cles['part_risque_n1']:.0f} %",
+        nom_court(str(cles["risque_n1"])),
+        help=f"Libellé source : {cles['risque_n1']}. Un rappel peut citer "
+             "plusieurs dangers ; la part se lit sur le nombre de rappels.",
+    )
+    colonnes[3].metric(
+        "Remboursement proposé", f"{cles['part_rembourse']:.0f} %",
+        help="La fiche prévoit un remboursement. Elle peut aussi proposer un "
+             "échange ou une réparation, et plusieurs à la fois.",
+    )
+    colonnes[4].metric(
+        "Alerte après la vente", f"{cles['part_tardif']:.0f} %",
+        help=f"Publiée plus de {indicators.SEUIL_TARDIF_JOURS} jours après la "
+             "date de fin de commercialisation : le produit avait eu le temps "
+             "d'être acheté, et souvent consommé.",
+    )
 
     # Les deux derniers taux n'ont pas le total pour dénominateur (TB-05).
     base_metier = f"{cles['base_metier']:,}".replace(",", " ")
     base_delai = f"{cles['base_delai']:,}".replace(",", " ")
     st.caption(
         f"Le remboursement est calculé sur les {base_metier} rappels dont les champs "
-        f"métier sont renseignés, le rappel tardif sur les {base_delai} rappels qui "
-        "portent une date de fin de vente exploitable — pas sur le total affiché."
+        f"métier sont renseignés, l'alerte après la vente sur les {base_delai} rappels "
+        "qui portent une date de fin de vente exploitable — pas sur le total affiché."
     )
 
     st.divider()
