@@ -374,10 +374,14 @@ def figure_annees(donnees: pd.DataFrame) -> plt.Figure:
 
 
 def main() -> None:
-    st.set_page_config(page_title="Rappels de produits", layout="wide")
+    st.set_page_config(page_title="Rappels de produits en France", layout="wide")
 
-    st.title("Rappels de produits : qu'est-ce qui est rappelé, pourquoi, et qu'en faire ?")
-    st.caption(f"État des lieux pour les consommateurs — source : {SOURCE}")
+    # Le titre ne porte ni chiffre ni constat, à la différence de ceux des
+    # graphiques : il est le seul élément de la page qui ne se recalcule pas
+    # sous les filtres. « 19 025 alertes » ou « trois rappels sur quatre »
+    # deviendraient faux dès la première sélection de période.
+    st.title("Rappels de produits en France : l'état des lieux")
+    st.caption(f"Préparé pour une association de défense des consommateurs — source : {SOURCE}")
 
     try:
         rappels = charge()
