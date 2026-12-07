@@ -1,0 +1,10 @@
+# Thème figé : les graphiques Matplotlib sont rendus sur fond clair.
+# Sans ce fichier, un poste en mode sombre affiche des cadres blancs sur fond
+# noir, et la démonstration ne ressemble plus à ce qui a été préparé.
+[theme]
+base = "light"
+primaryColor = "#1a1a1a"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false

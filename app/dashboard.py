@@ -12,7 +12,6 @@ Lancement, depuis la racine du dépôt :
 Ce module n'effectue aucun calcul : il appelle `src/indicators.py` (QC-03) et
 filtre une seule fois en amont, de sorte que les filtres s'appliquent à toutes
 les vues (TB-02). Le contrat d'interface est dans docs/contrat-de-donnees.md.
-Tant qu'un indicateur n'est pas livré, son bloc affiche le lot qui le doit.
 """
 
 from __future__ import annotations
@@ -43,10 +42,23 @@ LIMITES = [
     "Cinq champs (nature juridique, compensation, conduites, distributeurs, "
     "zone) sont vides pour **2 192 fiches**. Les indicateurs qui les utilisent "
     "affichent leur propre dénominateur.",
+    "Un rappel peut citer **plusieurs risques** : les parts du graphique des "
+    "risques s'additionnent à plus de 100 %.",
     "Un classement de marques nomme des entreprises réelles. Une marque très "
     "présente en rayon a mécaniquement plus de rappels : ce n'est **pas** un "
     "palmarès de la dangerosité.",
 ]
+
+#: Abréviations des libellés de risque, pour le bandeau d'indicateurs où la
+#: place manque. Ce sont des raccourcis du libellé source, pas des
+#: reformulations : le libellé complet reste affiché dans les graphiques.
+NOMS_COURTS = {
+    "listeria monocytogenes": "Listeria",
+    "salmonella spp": "Salmonella",
+    "autres contaminants chimiques": "Contaminants chimiques",
+    "dépassement des limites autorisées de pesticides": "Pesticides",
+    "substances allergisantes non déclarées": "Allergènes",
+}
 
 GRIS = "#8a8a8a"
 NOIR = "#1a1a1a"
@@ -55,6 +67,22 @@ NOIR = "#1a1a1a"
 # --------------------------------------------------------------------------
 # Rendu
 # --------------------------------------------------------------------------
+
+
+@st.cache_data(show_spinner=False)
+def charge() -> pd.DataFrame:
+    """Lit la table nettoyée une seule fois par session.
+
+    Sans ce cache, chaque mouvement d'un filtre relit le fichier Parquet. La
+    page resterait sous la seconde aujourd'hui, mais l'exigence TB-06
+    (affichage en moins de dix secondes) ne tiendrait plus si la table grossit.
+    """
+    return indicators.charge_rappels()
+
+
+def nom_court(risque: str) -> str:
+    """Abrège un libellé de risque pour le bandeau ; le rend tel quel sinon."""
+    return NOMS_COURTS.get(risque, risque.capitalize())
 
 
 def figure_barres(donnees: pd.DataFrame, colonne_libelle: str, colonne_valeur: str,
@@ -95,23 +123,6 @@ def figure_annees(donnees: pd.DataFrame) -> plt.Figure:
     return figure
 
 
-def bloc(titre: str, sous_titre: str, lot: str):
-    """Ouvre un bloc de question ; rend un conteneur pour y poser le graphique."""
-    st.markdown(f"#### {titre}")
-    st.caption(sous_titre)
-    return st.container(), lot
-
-
-def a_livrer(lot: str, fonction: str) -> None:
-    """Message affiché tant que l'indicateur n'est pas écrit, au lieu du graphique."""
-    st.info(
-        f"Indicateur `{fonction}` non encore livré — **{lot}**. "
-        "La structure, les titres et les limites de ce bloc sont en place ; "
-        "le graphique apparaîtra sans modifier ce fichier.",
-        icon="⏳",
-    )
-
-
 # --------------------------------------------------------------------------
 # Page
 # --------------------------------------------------------------------------
@@ -121,18 +132,15 @@ def main() -> None:
     st.set_page_config(page_title="Rappels de produits", layout="wide")
 
     st.title("Rappels de produits : qu'est-ce qui est rappelé, pourquoi, et qu'en faire ?")
-    st.caption(
-        "État des lieux pour les consommateurs — "
-        f"source : {SOURCE}"
-    )
+    st.caption(f"État des lieux pour les consommateurs — source : {SOURCE}")
 
     try:
-        rappels = indicators.charge_rappels()
+        rappels = charge()
     except FileNotFoundError:
         st.warning(
             "**La table nettoyée n'existe pas encore.** "
-            "Elle est produite par le lot A (`src/cleaning.py`), dont le contrat "
-            "est fixé dans `docs/contrat-de-donnees.md`.",
+            "Elle est produite par `src/cleaning.py`, dont le contrat est fixé "
+            "dans `docs/contrat-de-donnees.md`.",
             icon="⚠️",
         )
         st.code("python src/download.py\npython src/cleaning.py", language="bash")
@@ -151,8 +159,9 @@ def main() -> None:
         retenues = st.multiselect(
             "Familles de produits",
             options=categories,
-            default=categories,
-            help="Vide = toutes les familles.",
+            default=[],
+            placeholder="Toutes les familles",
+            help="Aucune sélection = toutes les familles.",
         )
         st.caption("Les deux filtres s'appliquent à l'ensemble des vues.")
 
@@ -166,55 +175,77 @@ def main() -> None:
         st.stop()
 
     # --- Indicateurs clés en tête (TB-01) ---
-    try:
-        cles = indicators.indicateurs_cles(vue).iloc[0]
-        colonnes = st.columns(5)
-        colonnes[0].metric("Rappels publiés", f"{cles['total']:,.0f}".replace(",", " "),
-                           f"{cles['evolution_12_mois']:+.0f} % sur 12 mois")
-        colonnes[1].metric("Dans votre assiette", f"{cles['part_alimentaire']:.0f} %")
-        colonnes[2].metric("Risque n° 1", str(cles["risque_n1"]),
-                           f"{cles['part_risque_n1']:.0f} % des rappels", delta_color="off")
-        colonnes[3].metric("Remboursement prévu", f"{cles['part_rembourse']:.0f} %")
-        colonnes[4].metric("Rappel tardif (> 1 mois)", f"{cles['part_tardif']:.0f} %")
-    except NotImplementedError:
-        a_livrer("lot B, Feriel", "indicateurs_cles")
+    cles = indicators.indicateurs_cles(vue).iloc[0]
+    colonnes = st.columns(5)
+    colonnes[0].metric("Rappels publiés", f"{cles['total']:,.0f}".replace(",", " "),
+                       f"{cles['evolution_12_mois']:+.0f} % sur 12 mois")
+    colonnes[1].metric("Dans votre assiette", f"{cles['part_alimentaire']:.0f} %")
+    colonnes[2].metric(f"Risque n° 1 — {cles['part_risque_n1']:.0f} % des rappels",
+                       nom_court(str(cles["risque_n1"])),
+                       help=f"Libellé source : {cles['risque_n1']}")
+    colonnes[3].metric("Remboursement prévu", f"{cles['part_rembourse']:.0f} %")
+    colonnes[4].metric("Rappel tardif (> 1 mois)", f"{cles['part_tardif']:.0f} %")
+
+    # Les deux derniers taux n'ont pas le total pour dénominateur (TB-05).
+    base_metier = f"{cles['base_metier']:,}".replace(",", " ")
+    base_delai = f"{cles['base_delai']:,}".replace(",", " ")
+    st.caption(
+        f"Le remboursement est calculé sur les {base_metier} rappels dont les champs "
+        f"métier sont renseignés, le rappel tardif sur les {base_delai} rappels qui "
+        "portent une date de fin de vente exploitable — pas sur le total affiché."
+    )
 
     st.divider()
 
     gauche, droite = st.columns(2)
 
     # --- Q1 : familles de produits (comparaison entre catégories, TB-03) ---
+    #
+    # Les titres de cette page sont calculés à partir des données affichées, et
+    # non écrits en dur. Un filtre peut renverser le constat — « trois rappels
+    # sur quatre concernent un aliment » devient faux dès qu'on ne regarde que
+    # l'automobile — et un titre figé mentirait alors sur son propre graphique.
     with gauche:
-        st.markdown("#### Trois rappels sur quatre concernent un aliment")
+        par_categorie = indicators.rappels_par_categorie(vue)
+        tete = par_categorie.iloc[0]
+        if len(par_categorie) == 1:
+            titre = f"Une seule famille retenue : {tete['categorie']}"
+        else:
+            titre = (f"{tete['categorie'].capitalize()} concentre "
+                     f"{tete['part']:.0f} % des rappels affichés")
+        st.markdown(f"#### {titre}")
         st.caption("Part de chaque famille dans les rappels retenus — Q1")
-        try:
-            par_categorie = indicators.rappels_par_categorie(vue)
-            st.pyplot(figure_barres(par_categorie, "categorie", "rappels",
-                                    "rappels publiés (nombre de fiches)"))
-            st.caption(f"Source : {SOURCE}")
-        except NotImplementedError:
-            a_livrer("lot B, Feriel", "rappels_par_categorie")
+        st.pyplot(figure_barres(par_categorie, "categorie", "rappels",
+                                "rappels publiés (nombre de fiches)"))
+        st.caption(f"Source : {SOURCE}")
 
     # --- Q2 : risques ---
     with droite:
-        st.markdown("#### Deux bactéries pèsent un quart des rappels")
+        risques = indicators.risques_dominants(vue, n=8)
+        premier = risques.iloc[0]
+        st.markdown(f"#### {nom_court(premier['risque'])} est le risque le plus "
+                    f"fréquent : {premier['part']:.0f} % des rappels")
         st.caption("Risques encourus les plus fréquents — un rappel peut en citer plusieurs — Q2")
-        try:
-            risques = indicators.risques_dominants(vue, n=8)
-            st.pyplot(figure_barres(risques, "risque", "rappels",
-                                    "rappels publiés (nombre de fiches)"))
-            st.caption(f"Source : {SOURCE}")
-        except NotImplementedError:
-            a_livrer("lot B, Feriel", "risques_dominants")
+        st.pyplot(figure_barres(risques, "risque", "rappels",
+                                "rappels publiés (nombre de fiches)"))
+        st.caption(
+            "Les parts s'additionnent à plus de 100 % : un même rappel peut "
+            f"citer plusieurs risques. Source : {SOURCE}"
+        )
 
     gauche, droite = st.columns(2)
 
     # --- Q3 : marques ---
     with gauche:
-        st.markdown("#### Les marques de distributeur arrivent en tête")
-        st.caption("Marques les plus souvent rappelées, hors mentions vides — Q3")
-        try:
-            marques = indicators.marques_recurrentes(vue, n=10)
+        marques = indicators.marques_recurrentes(vue, n=10)
+        if marques.empty:
+            st.markdown("#### Aucune marque nommée dans cette sélection")
+            st.caption("Les mentions vides de la source sont exclues — Q3")
+        else:
+            premiere = marques.iloc[0]
+            st.markdown(f"#### {premiere['marque'].capitalize()} est la marque la "
+                        f"plus souvent rappelée : {premiere['rappels']} fois")
+            st.caption("Marques les plus souvent rappelées, hors mentions vides — Q3")
             st.pyplot(figure_barres(marques, "marque", "rappels",
                                     "rappels publiés (nombre de fiches)"))
             st.caption(
@@ -222,19 +253,46 @@ def main() -> None:
                 "une forte présence en rayon, pas une marque plus dangereuse. "
                 f"Source : {SOURCE}"
             )
-        except NotImplementedError:
-            a_livrer("lot B, Feriel", "marques_recurrentes")
 
     # --- Q4 : évolution dans le temps (TB-03) ---
     with droite:
-        st.markdown("#### Le nombre de rappels n'augmente pas ; la listeria s'est stabilisée")
+        par_annee = indicators.rappels_par_annee(vue)
+        premiere_annee = int(par_annee["annee"].iloc[0])
+        derniere_annee = int(par_annee["annee"].iloc[-1])
+        if par_annee["listeria"].sum() > 0 and len(par_annee) > 1:
+            st.markdown(f"#### La listeria est passée de "
+                        f"{par_annee['part_listeria'].iloc[0]:.0f} % des rappels "
+                        f"en {premiere_annee} à "
+                        f"{par_annee['part_listeria'].iloc[-1]:.0f} % en "
+                        f"{derniere_annee}")
+        else:
+            st.markdown("#### Le volume annuel des rappels, de "
+                        f"{premiere_annee} à {derniere_annee}")
         st.caption("Rappels par année, et part due à la listeria — Q4")
-        try:
-            par_annee = indicators.rappels_par_annee(vue)
-            st.pyplot(figure_annees(par_annee))
+        st.pyplot(figure_annees(par_annee))
+        st.caption(
+            f"La barre {derniere_annee} couvre une année **en cours**, arrêtée "
+            "à la dernière extraction : elle ne se compare pas aux années "
+            f"pleines. Source : {SOURCE}"
+        )
+
+    # --- Q5 : le détail sous la famille dominante ---
+    #
+    # La famille suit le filtre : regarder le détail de l'alimentaire alors que
+    # l'utilisateur n'a retenu que l'automobile afficherait un bloc vide.
+    famille = tete["categorie"]
+    detail = indicators.sous_categories(vue, categorie=famille, n=8)
+    if not detail.empty:
+        sommet = detail.iloc[0]
+        volume = f"{int(sommet['rappels']):,}".replace(",", " ")
+        st.markdown(f"#### Dans « {famille} », {sommet['sous_categorie']} arrive en "
+                    f"tête : {volume} rappels")
+        st.caption("Sous-catégories de la famille la plus rappelée — Q5")
+        gauche, _ = st.columns(2)
+        with gauche:
+            st.pyplot(figure_barres(detail, "sous_categorie", "rappels",
+                                    "rappels publiés (nombre de fiches)"))
             st.caption(f"Source : {SOURCE}")
-        except NotImplementedError:
-            a_livrer("lot B, Feriel", "rappels_par_annee")
 
     st.divider()
 
