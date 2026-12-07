@@ -21,6 +21,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
+import seaborn as sns
 import streamlit as st
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -106,19 +107,64 @@ def figure_barres(donnees: pd.DataFrame, colonne_libelle: str, colonne_valeur: s
 
 
 def figure_annees(donnees: pd.DataFrame) -> plt.Figure:
-    """Colonnes par année, la part due à la listeria en foncé à la base."""
-    figure, axe = plt.subplots(figsize=(7, 3.4))
-    annees = donnees["annee"].astype(str)
-    axe.bar(annees, donnees["rappels"], color="#d2d2d2", label="autres risques")
-    axe.bar(annees, donnees["listeria"], color=NOIR, label="dont listeria")
+    """Courbes du volume annuel et de la part qui revient à la listeria.
+
+    Une courbe, et non des barres : c'est la seule vue temporelle de la page
+    (TB-03), et la dessiner comme les comparaisons par catégorie effaçait la
+    différence. Les barres restent pour les classements, où elles sont justes.
+
+    Le dernier segment est tracé en pointillés : l'année en cours est arrêtée
+    à la date d'extraction, et un trait plein suggérerait une baisse réelle là
+    où il n'y a qu'une année incomplète.
+    """
+    libelles = {"rappels": "tous rappels", "listeria": "dont listeria"}
+    long = donnees.melt(
+        id_vars="annee",
+        value_vars=["rappels", "listeria"],
+        var_name="serie",
+        value_name="fiches",
+    )
+    long["serie"] = long["serie"].map(libelles)
+
+    with sns.axes_style("whitegrid"):
+        figure, axe = plt.subplots(figsize=(7, 3.4))
+        sns.lineplot(
+            data=long, x="annee", y="fiches", hue="serie",
+            palette=[GRIS, NOIR], marker="o", linewidth=2, ax=axe,
+        )
+
+    if len(donnees) > 1:
+        for colonne, couleur in (("rappels", GRIS), ("listeria", NOIR)):
+            x = donnees["annee"].iloc[-2:]
+            y = donnees[colonne].iloc[-2:]
+            # Le trait plein de Seaborn est d'abord masqué : sans cela il
+            # transparaît entre les tirets et le pointillé ne se voit pas.
+            axe.plot(x, y, color="white", linewidth=4, zorder=3)
+            axe.plot(x, y, color=couleur, linestyle=(0, (3, 2)),
+                     linewidth=2, zorder=4)
+            # Le masque a effacé les marqueurs des deux dernières années :
+            # on les repose, sinon 2025 paraîtrait aussi provisoire que 2026.
+            axe.plot(x, y, color=couleur, linestyle="none", marker="o",
+                     markersize=6, zorder=5)
+
     axe.set_ylabel("rappels publiés (nombre de fiches)")
     axe.set_xlabel("année de publication")
-    axe.legend(frameon=False, fontsize=8)
+    axe.set_xticks(donnees["annee"])
+    axe.set_ylim(bottom=0)
+    axe.legend(title="", frameon=False, fontsize=8, loc="center left")
     for bord in ("top", "right"):
         axe.spines[bord].set_visible(False)
-    for i, ligne in enumerate(donnees.itertuples()):
-        axe.text(i, ligne.rappels, f"{ligne.rappels:,.0f}".replace(",", " "),
-                 ha="center", va="bottom", fontsize=9)
+
+    # Valeurs aux extrémités seulement : une étiquette par point surchargerait
+    # la courbe sans rien apprendre sur les années intermédiaires.
+    for colonne in ("rappels", "listeria"):
+        for position in (0, -1):
+            x = donnees["annee"].iloc[position]
+            y = donnees[colonne].iloc[position]
+            axe.annotate(f"{y:,.0f}".replace(",", " "), (x, y),
+                         textcoords="offset points", xytext=(0, 7),
+                         ha="center", fontsize=9)
+
     figure.tight_layout()
     return figure
 
