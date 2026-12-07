@@ -19,6 +19,7 @@ Usage :
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -41,6 +42,48 @@ SEPARATEUR = "|"
 #: Valeurs de `marque_produit` qui ne désignent aucune marque. Traitées comme
 #: des marques, elles occupent les deux premières places du classement.
 MARQUES_VIDES = {"sans marque", "/", "-", ""}
+
+#: Enseignes et constructeurs que la source éclate en dizaines de graphies :
+#: Carrefour en compte 52, Leclerc 96, Système U 28. Sans regroupement, le
+#: classement des marques mesure la façon dont chaque magasin a rempli son
+#: formulaire, pas la fréquence réelle des rappels — Carrefour, première
+#: marque du jeu avec 415 rappels, n'apparaissait pas dans les dix premières.
+#:
+#: La clé est le nom retenu, la valeur un motif cherché **entre frontières de
+#: mot**. Sans ces frontières, « cora » avalerait coraya et les coquilles
+#: coraillées, « aldi » attraperait realdiet et baruffaldi, « ford » prendrait
+#: comforder. L'ordre compte : une mention qui cite plusieurs enseignes est
+#: rattachée à la première reconnue.
+GROUPES_MARQUES = {
+    "carrefour": r"carrefour",
+    "leclerc": r"leclerc",
+    "auchan": r"auchan",
+    "intermarché": r"intermarche|intermarché",
+    "netto": r"netto",
+    "casino": r"casino",
+    "monoprix": r"monoprix",
+    "cora": r"cora",
+    "lidl": r"lidl",
+    "aldi": r"aldi",
+    "franprix": r"franprix",
+    "picard": r"picard",
+    "supermarché match": r"match",
+    "grand frais": r"grand frais",
+    "mercedes-benz": r"mercedes",
+    "peugeot": r"peugeot",
+    "citroën": r"citroen|citroën",
+    "renault": r"renault",
+    "bmw": r"bmw",
+    "ford": r"ford",
+    "volkswagen": r"volkswagen",
+    "toyota": r"toyota",
+}
+
+#: Système U est traité à part : son nom de marque est la lettre « u » seule,
+#: qui est aussi l'article défini corse. « u pecurinu », « ghisoni u
+#: fium'orbu » sont des fromages, pas des produits de l'enseigne.
+MOTIF_SYSTEME_U = r"\bu\b|systeme u|système u|super u|hyper u|u express"
+MOTIF_CORSE = r"pecurinu|muntagnolu|ghisoni|fium'orbu"
 
 #: Au-delà, l'écart entre fin de commercialisation et publication n'est pas
 #: un délai de rappel mais une date aberrante.
@@ -113,23 +156,49 @@ def type_dates(df: pd.DataFrame, rapport: dict | None = None) -> pd.DataFrame:
     return df
 
 
+def rattache_enseigne(valeur: str) -> str:
+    """Rend le nom retenu pour une enseigne reconnue, la valeur d'origine sinon.
+
+    Une mention non reconnue n'est jamais réécrite : le regroupement ne porte
+    que sur la liste explicite de GROUPES_MARQUES, et les milliers de marques
+    de fabricants restent telles que la source les écrit.
+    """
+    for nom, motif in GROUPES_MARQUES.items():
+        if re.search(rf"\b(?:{motif})\b", valeur):
+            return nom
+    if re.search(MOTIF_SYSTEME_U, valeur) and not re.search(MOTIF_CORSE, valeur):
+        return "système u"
+    return valeur
+
+
 def normalise_marques(df: pd.DataFrame) -> pd.DataFrame:
-    """Met à nul les mentions qui ne désignent pas une marque.
+    """Nettoie les mentions de marque et regroupe les enseignes éclatées.
 
-    La source est déjà en minuscules : il n'y a pas de normalisation de casse
-    à faire. Les variantes restantes sont orthographiques et demanderaient un
-    regroupement manuel, qui changerait le classement des marques — donc une
-    conclusion du livrable. **Ce regroupement n'est volontairement pas fait**,
-    faute d'une règle qu'on puisse écrire et défendre devant le jury. La
-    limite est affichée dans le tableau de bord.
+    Trois opérations, dans cet ordre :
 
-    Ce qui est fait : espaces superflus retirés, et les mentions vides
-    (`sans marque`, 1 743 fiches, et `/`, 89 fiches) passées à nul. Comptées
-    comme des marques, elles arrivent premières du classement.
+    1. Espaces superflus retirés.
+    2. Mentions vides passées à nul (`sans marque`, 1 743 fiches ; `/`, 89
+       fiches). Comptées comme des marques, elles arrivent premières.
+    3. Graphies d'une même enseigne rattachées à un nom unique.
+
+    L'étape 3 change une conclusion du livrable, et c'est voulu : sans elle,
+    le classement mesure la tenue du formulaire et non la fréquence des
+    rappels. Carrefour, éclaté en 52 graphies, totalise 415 rappels et devance
+    toutes les autres marques — il n'apparaissait pourtant pas dans les dix
+    premières.
+
+    Deux limites subsistent, à énoncer avec le classement :
+
+    - Le regroupement ne couvre que les enseignes listées. Une marque de
+      fabricant éclatée reste éclatée, donc sous-comptée.
+    - Quand une fiche cite plusieurs marques dans le même champ, elle est
+      rattachée à la première reconnue. Le cas est rare (une poignée de
+      fiches) mais il attribue un rappel à une enseigne sur deux ou trois.
     """
     df = df.copy()
     marques = df["marque_produit"].astype("string").str.strip().str.replace(r"\s+", " ", regex=True)
-    df["marque_produit"] = marques.where(~marques.str.lower().isin(MARQUES_VIDES))
+    marques = marques.where(~marques.str.lower().isin(MARQUES_VIDES))
+    df["marque_produit"] = marques.map(rattache_enseigne, na_action="ignore")
     return df
 
 
