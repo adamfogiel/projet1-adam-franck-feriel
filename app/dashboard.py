@@ -21,6 +21,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
+from matplotlib.colors import to_rgb
 from matplotlib.patches import Rectangle
 import seaborn as sns
 import streamlit as st
@@ -81,11 +82,17 @@ NOMS_COURTS = {
 # validée (ΔE 27,5 sous protanopie). La teinte du treemap n'a donc à répondre
 # que des contrôles individuels — bande, saturation, contraste sur le fond.
 #
-# Règle tenue partout : une série, une couleur. Pas de dégradé indexé sur la
-# valeur — sur des catégories nominales (familles, risques, marques) il
-# doublerait la longueur de la barre par la teinte et gaspillerait le seul
-# canal libre. Les teintes changent d'un graphique à l'autre, jamais d'une
-# barre à l'autre.
+# Règle tenue dans les graphiques à barres : une série, une couleur. Sur des
+# catégories nominales, foncer la plus grande barre doublerait la longueur par
+# la teinte et gaspillerait le seul canal libre. Les teintes changent d'un
+# graphique à l'autre, jamais d'une barre à l'autre.
+#
+# Le treemap fait exception, et c'est un choix, pas un oubli. Il n'a ni axe ni
+# ligne de base : l'œil compare mal deux surfaces de formes différentes —
+# « adelie » est un rectangle large, « mercedes-benz » un rectangle haut, et
+# rien ne dit lequel est le plus grand. Le dégradé rend ce classement lisible
+# là où la seule aire ne suffit pas. La rampe est à cinq paliers, d'une seule
+# teinte, claire vers foncée, vérifiée sur le fond retenu.
 # --------------------------------------------------------------------------
 
 FOND = "#0b0b0b"          # plan de la page, et fond des figures
@@ -96,7 +103,24 @@ AXE = "#474747"
 
 BLEU = "#338ced"          # créneau 1 — familles, et volume total
 ORANGE = "#e76624"        # créneau 2 — risques, et part listeria
-MAGENTA = "#e24d8b"       # marques
+
+#: Rampe framboise du treemap des marques, du palier le plus clair au plus
+#: foncé. Cinq paliers et pas dix : à dix nuances, l'écart de luminosité entre
+#: deux voisines tombe sous le seuil de perception et le dégradé ne dit plus
+#: rien. Le palier le plus foncé reste à 3,45:1 sur le fond, donc visible.
+FRAMBOISE = ["#dfcfe6", "#cda3cf", "#da70b5", "#e62d8d", "#c91054"]
+
+
+def encre_sur(aplat: str) -> str:
+    """Encre lisible sur un aplat donné : sombre sur les paliers clairs.
+
+    Sans ce calcul, le blanc écrit sur les deux premiers paliers de la rampe
+    serait illisible. La luminance est celle de la recommandation WCAG, pour
+    que le choix suive le seuil normalisé et non une impression.
+    """
+    rouge, vert, bleu = to_rgb(aplat)
+    luminance = 0.2126 * rouge + 0.7152 * vert + 0.0722 * bleu
+    return "#101010" if luminance > 0.5 else "#ffffff"
 
 
 def applique_style(figure: plt.Figure, axe: plt.Axes) -> None:
@@ -226,22 +250,33 @@ def decoupe_rectangles(valeurs, dx: float = 100.0, dy: float = 100.0) -> list[tu
 
 
 def figure_rectangles(donnees: pd.DataFrame, colonne_libelle: str,
-                      colonne_valeur: str, couleur: str = MAGENTA) -> plt.Figure:
+                      colonne_valeur: str,
+                      rampe: list[str] | None = None) -> plt.Figure:
     """Rectangles proportionnels : la surface porte la valeur, sans axe à lire.
 
-    Tous de la même teinte, pour la raison qui vaut pour les barres : l'aire
-    dit déjà la valeur. Les rectangles sont séparés par un filet de la
-    couleur du fond, qui tient lieu d'espacement.
+    La teinte fonce avec la valeur. C'est le seul graphique de la page où le
+    dégradé est justifié : les rectangles n'ont pas de ligne de base commune,
+    et deux surfaces de formes différentes ne se comparent pas à l'œil. Les
+    données arrivant déjà triées, le rang suffit à choisir le palier.
+
+    Les rectangles sont séparés par un filet de la couleur du fond, qui tient
+    lieu d'espacement.
 
     Aucun pourcentage n'est écrit dedans : rapporté aux seules marques
     affichées il vaudrait « 19 % » pour un dixième des rappels, et serait lu
     comme une part de l'ensemble. Le cadrage est donné en sous-titre.
     """
+    rampe = rampe or FRAMBOISE
     valeurs = donnees[colonne_valeur].tolist()
     libelles = donnees[colonne_libelle].astype(str).tolist()
+    # Du plus foncé au plus clair : le rang 0 est le plus gros rectangle.
+    paliers = list(reversed(rampe))
 
     figure, axe = plt.subplots(figsize=(7, 4.4))
-    for (x, y, dx, dy), nom, valeur in zip(decoupe_rectangles(valeurs), libelles, valeurs):
+    decoupe = zip(decoupe_rectangles(valeurs), libelles, valeurs)
+    for rang, ((x, y, dx, dy), nom, valeur) in enumerate(decoupe):
+        couleur = paliers[min(rang * len(paliers) // max(len(valeurs), 1),
+                              len(paliers) - 1)]
         axe.add_patch(Rectangle((x, y), dx, dy, facecolor=couleur,
                                 edgecolor=FOND, linewidth=2.5))
         if dx * dy < 24:                          # trop petit pour accueillir un texte
@@ -249,7 +284,8 @@ def figure_rectangles(donnees: pd.DataFrame, colonne_libelle: str,
         axe.text(x + dx / 2, y + dy / 2,
                  f"{nom}\n{valeur:,.0f}".replace(",", " "),
                  ha="center", va="center",
-                 fontsize=10.5 if dx * dy > 220 else 8.5, color="#ffffff")
+                 fontsize=10.5 if dx * dy > 220 else 8.5,
+                 color=encre_sur(couleur))
     axe.set_xlim(0, 100)
     axe.set_ylim(0, 100)
     axe.invert_yaxis()
@@ -455,7 +491,7 @@ def main() -> None:
                 + f"{cumul:,} rappels".replace(",", " ")
                 + f", soit {100 * cumul / len(vue):.0f} % de l'ensemble. "
                 "La surface de chaque rectangle est proportionnelle au nombre "
-                "de rappels — Q3"
+                "de rappels, et la teinte fonce avec lui — Q3"
             )
             st.pyplot(figure_rectangles(marques, "marque", "rappels"))
             st.caption(

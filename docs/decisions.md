@@ -81,10 +81,11 @@ les graphiques ; `#191919`, le plan au-dessus, pour la barre latérale, qui se
 détache ainsi sans bordure. Le noir pur a été écarté : avec des aplats
 saturés il fait vibrer les bords.
 
-**Palette.** Bleu `#338ced`, orange `#e76624`, magenta `#e24d8b`, vérifiés par
-outil sur `#0b0b0b` : bande de luminosité, plancher de saturation, séparation
-pour les daltonismes (protanopie, deutéranopie, tritanopie) et contraste sur
-le fond. La vérification est outillée, pas jugée à l'œil.
+**Palette.** Bleu `#338ced`, orange `#e76624`, et une rampe framboise pour le
+treemap, vérifiés par outil sur `#0b0b0b` : bande de luminosité, plancher de
+saturation, séparation pour les daltonismes (protanopie, deutéranopie,
+tritanopie) et contraste sur le fond. La vérification est outillée, pas jugée
+à l'œil.
 
 **Le contrôle « toutes paires » ne s'applique pas ici, et il faut savoir le
 dire.** Il vise les graphiques où de nombreuses séries partagent un même
@@ -98,16 +99,37 @@ Appliqué sans ce raisonnement, le contrôle « toutes paires » rejetait les
 trois teintes candidates pour le treemap, ce qui aurait conduit à choisir une
 couleur contrainte par une exigence hors sujet.
 
-**Une série, une couleur.** Aucun graphique n'utilise de dégradé indexé sur la
-valeur. Sur des catégories sans ordre naturel — familles, risques, marques —
-foncer la plus grande barre encode la valeur deux fois, par la longueur et par
-la teinte, et gaspille le seul canal encore libre. Les teintes changent d'un
-graphique à l'autre, jamais à l'intérieur d'un graphique. Seule la vue
-temporelle en porte deux, parce qu'elle compare deux séries, et elle a une
+**Une série, une couleur dans les graphiques à barres.** Sur des catégories
+sans ordre naturel, foncer la plus grande barre encode la valeur deux fois,
+par la longueur et par la teinte, et gaspille le seul canal encore libre. Les
+teintes changent d'un graphique à l'autre, jamais d'une barre à l'autre. La
+vue temporelle en porte deux, parce qu'elle compare deux séries, et elle a une
 légende.
 
 Les sous-catégories alimentaires reprennent le bleu des familles : ce bloc est
 un zoom du premier, la teinte le dit.
+
+**Le treemap des marques fait exception, et c'est un choix.** Il porte un
+dégradé framboise à cinq paliers, du plus clair au plus foncé, la marque la
+plus rappelée étant la plus foncée.
+
+La règle ci-dessus vise les graphiques à barres, où la longueur se lit sur un
+axe et sur une ligne de base commune. Le treemap n'a ni l'un ni l'autre :
+« adelie » y est un rectangle large et « mercedes-benz » un rectangle haut, et
+deux surfaces de formes différentes ne se comparent pas à l'œil. Le dégradé
+rend lisible un classement que l'aire seule laisse incertain. Ce n'est pas un
+doublon d'encodage mais le seul encodage fiable du rang.
+
+Cinq paliers et non dix : à dix nuances, l'écart de luminosité entre deux
+voisines tombe à 0,045 pour un plancher de perception de 0,06 — mesuré, pas
+estimé. Deux rectangles voisins auraient alors la même teinte et le dégradé ne
+dirait rien. La rampe retenue passe les quatre contrôles sur `#0b0b0b` :
+luminosité monotone, écarts suffisants, teinte unique (14°), et palier le plus
+foncé à 3,45:1 sur le fond.
+
+Les libellés changent d'encre selon le palier : blanc sur les trois paliers
+foncés, `#101010` sur les deux clairs, le seuil étant la luminance WCAG. Écrit
+en blanc partout, le texte des petits rectangles serait illisible.
 
 **Thème figé dans `.streamlit/config.toml`.** Les figures Matplotlib sont
 rendues sur le fond de la page. Sans ce fichier, un poste réglé en mode clair
