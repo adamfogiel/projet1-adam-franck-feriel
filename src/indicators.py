@@ -1,18 +1,21 @@
-"""Calcul des indicateurs. — Lot B, Feriel.
+"""Calcul des indicateurs. — Lot B.
 
 Ce module est appelé par le notebook **et** par le tableau de bord (exigence
 QC-03). Un indicateur calculé directement dans le notebook ou dans Streamlit,
 et pas ici, finira recodé deux fois et les deux versions divergeront.
 
-Les signatures ci-dessous sont celles du contrat d'interface
-(docs/contrat-de-donnees.md, 27/11). Elles ont été posées par le chef de projet
-pour que le tableau de bord puisse être écrit sans attendre ; **les corps
-restent à écrire par le lot B**. Les anciennes fonctions, qui renvoyaient aux
-questions Q1 à Q5 abandonnées depuis, ont été retirées.
-
+Les signatures suivent le contrat d'interface (docs/contrat-de-donnees.md).
 Chaque fonction reçoit le DataFrame **déjà filtré** par période et par
 catégorie : les filtres sont appliqués une seule fois, en amont (TB-02).
-Un indicateur est défini sans ambiguïté : formule, périmètre, unité.
+
+Deux règles tiennent tout le module :
+
+- `risques` est une colonne de listes. On la dépile avant de compter, sinon
+  « listeria|salmonella » devient un risque qui n'existe pas. La somme des
+  parts dépasse donc 100 %, ce que l'affichage doit annoncer.
+- Les champs métier (compensation, conduites, nature juridique, zone) sont
+  nuls pour les fiches où `fiche_complete` est faux. Tout taux calculé sur
+  eux a pour dénominateur ce sous-ensemble, pas la table entière.
 """
 
 from __future__ import annotations
@@ -24,10 +27,11 @@ import pandas as pd
 RACINE = Path(__file__).resolve().parent.parent
 TABLE_NETTOYEE = RACINE / "data" / "processed" / "rappels.parquet"
 
-#: Fiches dont les cinq champs métier sont renseignés, sur le jeu complet.
-#: Tout indicateur qui touche la compensation, les conduites, la nature
-#: juridique ou la zone filtre d'abord sur `fiche_complete`.
-PERIMETRE_METIER = 17071
+#: Au-delà de ce délai entre la fin de commercialisation et la publication,
+#: le rappel est dit tardif : le produit a eu le temps d'être consommé.
+SEUIL_TARDIF_JOURS = 30
+
+CATEGORIE_ALIMENTAIRE = "alimentation"
 
 
 def charge_rappels() -> pd.DataFrame:
@@ -40,78 +44,169 @@ def charge_rappels() -> pd.DataFrame:
     return pd.read_parquet(TABLE_NETTOYEE)
 
 
-def indicateurs_cles(df: pd.DataFrame) -> pd.DataFrame:
-    """TODO lot B — une ligne, les cinq chiffres affichés en tête du tableau de bord.
+def _abrege(libelle: str) -> str:
+    """Retire la glose entre parenthèses d'un libellé de risque.
 
-    Colonnes attendues : `total`, `evolution_12_mois`, `part_alimentaire`,
-    `risque_n1`, `part_risque_n1`, `part_rembourse`, `part_tardif`.
+    La source écrit « listeria monocytogenes (agent responsable de la
+    listériose) ». La glose est utile dans une fiche, illisible sur un axe.
+    Elle est réintroduite en clair dans le tableau de bord, qui explique au
+    lecteur ce que chaque risque veut dire.
+    """
+    return libelle.split(" (")[0].strip()
+
+
+def _risques_a_plat(df: pd.DataFrame) -> pd.Series:
+    """Dépile la colonne de listes en une ligne par couple (fiche, risque)."""
+    return df["risques"].explode().dropna().map(_abrege)
+
+
+def _part(effectif: float, total: float) -> float:
+    """Pourcentage, ou 0 quand le dénominateur est vide (filtre trop étroit)."""
+    return round(100 * effectif / total, 1) if total else 0.0
+
+
+def indicateurs_cles(df: pd.DataFrame) -> pd.DataFrame:
+    """Une ligne : les cinq chiffres affichés en tête du tableau de bord (TB-01).
 
     `evolution_12_mois` compare les douze derniers mois aux douze précédents,
-    jamais l'année civile en cours à une année pleine. `part_rembourse` et
-    `part_tardif` se calculent sur `fiche_complete`, et leur dénominateur est
-    affiché à côté du chiffre : 17 071 et non 19 025.
+    et jamais l'année civile en cours à une année pleine : la dernière année
+    est tronquée, la comparer brute fabrique une baisse qui n'existe pas.
+
+    `part_rembourse` et `part_tardif` ont des dénominateurs différents du
+    total, respectivement les fiches renseignées et celles qui portent une
+    date de fin de vente exploitable. Ils sont renvoyés pour être affichés.
     """
-    raise NotImplementedError
+    total = len(df)
+    if not total:
+        return pd.DataFrame([{
+            "total": 0, "evolution_12_mois": 0.0, "part_alimentaire": 0.0,
+            "risque_n1": "—", "part_risque_n1": 0.0, "part_rembourse": 0.0,
+            "part_tardif": 0.0, "base_metier": 0, "base_delai": 0,
+        }])
+
+    fin = df["date_publication"].max()
+    recents = (df["date_publication"] > fin - pd.Timedelta(days=365)).sum()
+    precedents = (
+        (df["date_publication"] <= fin - pd.Timedelta(days=365))
+        & (df["date_publication"] > fin - pd.Timedelta(days=730))
+    ).sum()
+    evolution = round(100 * (recents / precedents - 1), 1) if precedents else 0.0
+
+    risques = _risques_a_plat(df).value_counts()
+    metier = df[df["fiche_complete"]]
+    delais = df["delai_rappel_jours"].dropna()
+
+    return pd.DataFrame([{
+        "total": total,
+        "evolution_12_mois": evolution,
+        "part_alimentaire": _part((df["categorie_produit"] == CATEGORIE_ALIMENTAIRE).sum(), total),
+        "risque_n1": risques.index[0] if len(risques) else "—",
+        "part_risque_n1": _part(risques.iloc[0], total) if len(risques) else 0.0,
+        "part_rembourse": _part(metier["rembourse"].sum(), len(metier)),
+        "part_tardif": _part((delais > SEUIL_TARDIF_JOURS).sum(), len(delais)),
+        "base_metier": len(metier),
+        "base_delai": len(delais),
+    }])
 
 
 def rappels_par_annee(df: pd.DataFrame) -> pd.DataFrame:
-    """TODO lot B — une ligne par année (EF-04, agrégation temporelle).
+    """Une ligne par année, avec la part due à la listeria (EF-04, EF-07).
 
-    Colonnes attendues : `annee`, `rappels`, `listeria`, `part_listeria`.
+    La part est indispensable : le volume annuel est stable depuis 2022, et
+    c'est la composition qui a changé. Sans la part, la conclusion « ça
+    s'aggrave » ou « ça ne s'aggrave pas » n'est pas tranchable.
 
-    Compter des fiches distinctes, pas des lignes. L'année en cours est
-    incomplète : elle est renvoyée mais doit être signalée à l'affichage,
-    sinon la dernière colonne montre une chute qui n'existe pas.
+    L'année en cours est renvoyée telle quelle. Elle est incomplète, et c'est
+    au tableau de bord de le signaler : un indicateur ne cache pas une ligne.
     """
-    raise NotImplementedError
+    listeria = df["risques"].map(
+        lambda valeurs: any("listeria" in str(v).lower() for v in valeurs)
+    )
+    par_annee = df.assign(listeria=listeria).groupby("annee", observed=True).agg(
+        rappels=("numero_fiche", "nunique"),
+        listeria=("listeria", "sum"),
+    ).reset_index()
+    par_annee["part_listeria"] = (
+        100 * par_annee["listeria"] / par_annee["rappels"]
+    ).round(1)
+    return par_annee.sort_values("annee").reset_index(drop=True)
 
 
 def rappels_par_categorie(df: pd.DataFrame) -> pd.DataFrame:
-    """TODO lot B — une ligne par catégorie, triée (EF-04, agrégation par catégorie).
+    """Une ligne par famille de produits, triée du plus au moins rappelé (EF-04).
 
-    Colonnes attendues : `categorie`, `rappels`, `part`.
-
-    La part est indispensable : l'alimentaire pèse les trois quarts du jeu et
-    les volumes bruts ne se comparent pas d'une période à l'autre (EF-07).
+    La part accompagne toujours le volume (EF-07) : l'alimentaire pèse les
+    trois quarts du jeu, et les volumes bruts ne se comparent pas d'une
+    période à l'autre si le total change.
     """
-    raise NotImplementedError
+    total = len(df)
+    compte = (
+        df.groupby("categorie_produit", observed=True)["numero_fiche"]
+        .nunique().rename("rappels").reset_index()
+        .rename(columns={"categorie_produit": "categorie"})
+    )
+    compte = compte[compte["rappels"] > 0]
+    compte["part"] = (100 * compte["rappels"] / total).round(1) if total else 0.0
+    return compte.sort_values("rappels", ascending=False).reset_index(drop=True)
 
 
-def sous_categories(df: pd.DataFrame, categorie: str, n: int = 15) -> pd.DataFrame:
-    """TODO lot B — les n premières sous-catégories d'une famille donnée.
+def sous_categories(df: pd.DataFrame, categorie: str = CATEGORIE_ALIMENTAIRE,
+                    n: int = 15) -> pd.DataFrame:
+    """Les n premières sous-catégories d'une famille donnée.
 
-    Colonnes attendues : `sous_categorie`, `rappels`.
-
-    C'est le grain utile sous les 74 % de l'alimentaire : sans lui, la
-    répartition par catégorie se résume à une seule barre.
+    C'est le grain utile sous les trois quarts de l'alimentaire : sans lui, la
+    répartition par famille se résume à une seule barre et n'apprend rien.
     """
-    raise NotImplementedError
+    retenues = df[df["categorie_produit"] == categorie]
+    compte = (
+        retenues.groupby("sous_categorie_produit", observed=True)["numero_fiche"]
+        .nunique().rename("rappels").reset_index()
+        .rename(columns={"sous_categorie_produit": "sous_categorie"})
+    )
+    compte = compte[compte["rappels"] > 0]
+    return compte.sort_values("rappels", ascending=False).head(n).reset_index(drop=True)
 
 
 def risques_dominants(df: pd.DataFrame, n: int = 10) -> pd.DataFrame:
-    """TODO lot B — les n risques les plus fréquents (EF-04).
+    """Les n risques les plus fréquents (EF-04).
 
-    Colonnes attendues : `risque`, `rappels`, `part`.
-
-    `risques` est une colonne de listes : la dépiler avant de compter, sinon
-    « listeria|salmonella » devient un troisième risque qui n'existe pas. La
-    somme des parts dépasse donc 100 %, et l'affichage doit le dire.
+    Une fiche peut citer plusieurs risques : la somme des parts dépasse 100 %.
+    Le dénominateur reste le nombre de fiches, pas le nombre de couples
+    (fiche, risque), pour que « 19 % » se lise « 19 % des rappels ».
     """
-    raise NotImplementedError
+    total = len(df)
+    compte = _risques_a_plat(df).value_counts().head(n)
+    return pd.DataFrame({
+        "risque": compte.index,
+        "rappels": compte.to_numpy(),
+        "part": [_part(v, total) for v in compte.to_numpy()],
+    })
 
 
 def marques_recurrentes(df: pd.DataFrame, n: int = 15) -> pd.DataFrame:
-    """TODO lot B — les n marques les plus souvent rappelées (EF-04).
+    """Les n marques les plus souvent rappelées, avec leur contexte (EF-04).
 
-    Colonnes attendues : `marque`, `rappels`, `categorie_dominante`,
-    `risque_dominant`.
+    Les mentions vides (`sans marque`, `/`) ont été mises à nul par le lot A
+    et sont donc exclues d'office : comptées comme des marques, elles
+    occupent les deux premières places.
 
-    Les mentions vides (`sans marque`, 1 743 fiches, et `/`, 89 fiches) sont
-    mises à nul par le lot A et doivent rester exclues ici : traitées comme des
-    marques, elles occupent les deux premières places.
-
-    Le résultat nomme des entreprises réelles. Il est rendu avec ses limites :
-    une marque très présente en rayon a mécaniquement plus de rappels, et ce
+    Le résultat nomme des entreprises réelles. Il est rendu avec son contexte
+    — famille et risque dominants — et le tableau de bord affiche sa limite :
+    une marque très présente en rayon a mécaniquement plus de rappels, ce
     classement ne mesure pas une dangerosité.
     """
-    raise NotImplementedError
+    nommees = df[df["marque_produit"].notna()]
+    compte = nommees["marque_produit"].value_counts().head(n)
+
+    lignes = []
+    for marque, rappels in compte.items():
+        sous_ensemble = nommees[nommees["marque_produit"] == marque]
+        familles = sous_ensemble["categorie_produit"].mode()
+        risques = _risques_a_plat(sous_ensemble).value_counts()
+        lignes.append({
+            "marque": marque,
+            "rappels": int(rappels),
+            "categorie_dominante": familles.iloc[0] if len(familles) else "—",
+            "risque_dominant": risques.index[0] if len(risques) else "—",
+        })
+    return pd.DataFrame(lignes)
