@@ -55,8 +55,27 @@ tente une compilation depuis les sources et échoue sur matplotlib. Si
 ## Reproduire l'analyse
 
 1. Télécharger les données : `python src/download.py`
-2. Exécuter `notebooks/01_exploration.ipynb` de bout en bout
-3. Lancer le tableau de bord : `streamlit run app/dashboard.py`
+2. Construire la table nettoyée : `python src/cleaning.py`
+3. Exécuter `notebooks/01_exploration.ipynb` de bout en bout
+4. Lancer le tableau de bord : `streamlit run app/dashboard.py`
+
+L'étape 2 écrit `data/processed/rappels.parquet`, que le notebook et le
+tableau de bord lisent tous les deux. Sans elle, le tableau de bord s'ouvre
+sur un avertissement au lieu des graphiques.
+
+### Export vers un outil de BI (optionnel)
+
+`python src/export_bi.py` produit deux fichiers CSV dans `data/processed/`,
+importables dans Looker Studio, Power BI ou Plotly. Ils servent à comparer les
+restitutions ; le livrable noté reste l'application Streamlit (ET-03).
+
+| Fichier | Grain | Usage |
+| --- | --- | --- |
+| `rappels_bi.csv` | une ligne par rappel | table de référence, totaux justes |
+| `rappels_par_risque_bi.csv` | une ligne par couple (rappel, risque) | ventilations par risque uniquement |
+
+Un rappel peut citer plusieurs risques. Compter les lignes du second fichier
+**surestime** le nombre de rappels : 20 381 lignes pour 19 025 rappels.
 
 ## Résultats principaux
 
