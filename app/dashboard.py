@@ -67,8 +67,48 @@ NOMS_COURTS = {
     "substances allergisantes non déclarées": "Allergènes",
 }
 
-GRIS = "#8a8a8a"
-NOIR = "#1a1a1a"
+# --------------------------------------------------------------------------
+# Palette
+#
+# Valeurs issues d'une palette de référence validée : bande de luminosité,
+# plancher de saturation, séparation pour les daltonismes (protanopie,
+# deutéranopie, tritanopie) et contraste sur le fond. Les trois teintes
+# employées sont les trois premiers créneaux catégoriels, qui passent tous
+# les contrôles deux à deux sur fond sombre.
+#
+# Règle tenue partout : une série, une couleur. Pas de dégradé indexé sur la
+# valeur — sur des catégories nominales (familles, risques, marques) il
+# doublerait la longueur de la barre par la teinte et gaspillerait le seul
+# canal libre. Les teintes changent d'un graphique à l'autre, jamais d'une
+# barre à l'autre.
+# --------------------------------------------------------------------------
+
+FOND = "#191919"          # plan de la page, et fond des figures
+ENCRE = "#efefef"         # texte principal
+ENCRE_DOUCE = "#9c9c9c"   # axes, légendes, étiquettes secondaires
+GRILLE = "#303030"
+AXE = "#474747"
+
+BLEU = "#338ced"          # créneau 1 — familles, et volume total
+ORANGE = "#e76624"        # créneau 2 — risques, et part listeria
+AQUA = "#00a888"          # créneau 3 — marques
+
+
+def applique_style(figure: plt.Figure, axe: plt.Axes) -> None:
+    """Pose le fond, les encres et la grille communs à toutes les figures.
+
+    Le fond de la figure vaut celui de la page : une figure laissée blanche
+    apparaîtrait comme un cadre clair posé sur la page sombre.
+    """
+    figure.patch.set_facecolor(FOND)
+    axe.set_facecolor(FOND)
+    axe.tick_params(colors=ENCRE_DOUCE, labelsize=9)
+    axe.xaxis.label.set_color(ENCRE_DOUCE)
+    axe.yaxis.label.set_color(ENCRE_DOUCE)
+    for bord in ("top", "right"):
+        axe.spines[bord].set_visible(False)
+    for bord in ("left", "bottom"):
+        axe.spines[bord].set_color(AXE)
 
 
 # --------------------------------------------------------------------------
@@ -93,21 +133,27 @@ def nom_court(risque: str) -> str:
 
 
 def figure_barres(donnees: pd.DataFrame, colonne_libelle: str, colonne_valeur: str,
-                  axe_x: str, mise_en_avant: int = 1) -> plt.Figure:
-    """Barres horizontales triées, la plus longue en haut et en foncé."""
+                  axe_x: str, couleur: str = BLEU) -> plt.Figure:
+    """Barres horizontales triées, toutes de la même couleur.
+
+    Une seule série, donc une seule teinte : foncer la plus longue
+    reviendrait à encoder la valeur deux fois, par la longueur et par la
+    couleur. Le titre désigne déjà l'élément de tête.
+    """
     donnees = donnees.iloc[::-1]
     hauteur = max(2.2, 0.38 * len(donnees))
     figure, axe = plt.subplots(figsize=(7, hauteur))
-    couleurs = [NOIR] * len(donnees)
-    for i in range(len(donnees) - mise_en_avant):
-        couleurs[i] = GRIS
-    axe.barh(donnees[colonne_libelle].astype(str), donnees[colonne_valeur], color=couleurs)
+    axe.barh(donnees[colonne_libelle].astype(str), donnees[colonne_valeur],
+             color=couleur, height=0.72)
     axe.set_xlabel(axe_x)
-    for bord in ("top", "right"):
-        axe.spines[bord].set_visible(False)
+    axe.grid(axis="x", color=GRILLE, linewidth=0.8)
+    axe.set_axisbelow(True)
     for i, valeur in enumerate(donnees[colonne_valeur]):
-        axe.text(valeur, i, f" {valeur:,.0f}".replace(",", " "), va="center", fontsize=9)
-    axe.margins(x=0.14)
+        axe.text(valeur, i, f" {valeur:,.0f}".replace(",", " "),
+                 va="center", fontsize=9, color=ENCRE)
+    axe.margins(x=0.19)
+    applique_style(figure, axe)
+    axe.tick_params(axis="y", length=0, labelcolor=ENCRE)
     figure.tight_layout()
     return figure
 
@@ -175,35 +221,35 @@ def decoupe_rectangles(valeurs, dx: float = 100.0, dy: float = 100.0) -> list[tu
 
 
 def figure_rectangles(donnees: pd.DataFrame, colonne_libelle: str,
-                      colonne_valeur: str) -> plt.Figure:
+                      colonne_valeur: str, couleur: str = AQUA) -> plt.Figure:
     """Rectangles proportionnels : la surface porte la valeur, sans axe à lire.
 
-    Choisi pour le classement des marques parce qu'il se lit sans décoder
-    d'échelle. Aucun pourcentage n'est écrit dans les rectangles : rapporté
-    aux seules marques affichées il vaudrait « 19 % » pour un dixième des
-    rappels, et serait lu comme une part de l'ensemble. Le cadrage est donné
-    en sous-titre, où il ne peut pas être confondu.
+    Tous de la même teinte, pour la raison qui vaut pour les barres : l'aire
+    dit déjà la valeur. Les rectangles sont séparés par un filet de la
+    couleur du fond, qui tient lieu d'espacement.
+
+    Aucun pourcentage n'est écrit dedans : rapporté aux seules marques
+    affichées il vaudrait « 19 % » pour un dixième des rappels, et serait lu
+    comme une part de l'ensemble. Le cadrage est donné en sous-titre.
     """
     valeurs = donnees[colonne_valeur].tolist()
     libelles = donnees[colonne_libelle].astype(str).tolist()
-    maxi = max(valeurs)
 
     figure, axe = plt.subplots(figsize=(7, 4.4))
     for (x, y, dx, dy), nom, valeur in zip(decoupe_rectangles(valeurs), libelles, valeurs):
-        ton = 0.88 - 0.78 * (valeur / maxi)      # plus la part est grosse, plus c'est foncé
-        axe.add_patch(Rectangle((x, y), dx, dy, facecolor=str(ton),
-                                edgecolor="white", linewidth=2))
+        axe.add_patch(Rectangle((x, y), dx, dy, facecolor=couleur,
+                                edgecolor=FOND, linewidth=2.5))
         if dx * dy < 24:                          # trop petit pour accueillir un texte
             continue
         axe.text(x + dx / 2, y + dy / 2,
                  f"{nom}\n{valeur:,.0f}".replace(",", " "),
                  ha="center", va="center",
-                 fontsize=10.5 if dx * dy > 220 else 8.5,
-                 color="white" if ton < 0.45 else NOIR)
+                 fontsize=10.5 if dx * dy > 220 else 8.5, color="#0b0b0b")
     axe.set_xlim(0, 100)
     axe.set_ylim(0, 100)
     axe.invert_yaxis()
     axe.axis("off")
+    figure.patch.set_facecolor(FOND)
     figure.tight_layout()
     return figure
 
@@ -213,13 +259,14 @@ def figure_annees(donnees: pd.DataFrame) -> plt.Figure:
 
     Une courbe, et non des barres : c'est la seule vue temporelle de la page
     (TB-03), et la dessiner comme les comparaisons par catégorie effaçait la
-    différence. Les barres restent pour les classements, où elles sont justes.
+    différence. Deux séries, donc deux teintes et une légende.
 
     Le dernier segment est tracé en pointillés : l'année en cours est arrêtée
     à la date d'extraction, et un trait plein suggérerait une baisse réelle là
     où il n'y a qu'une année incomplète.
     """
     libelles = {"rappels": "tous rappels", "listeria": "dont listeria"}
+    couleurs = {"rappels": BLEU, "listeria": ORANGE}
     long = donnees.melt(
         id_vars="annee",
         value_vars=["rappels", "listeria"],
@@ -228,24 +275,21 @@ def figure_annees(donnees: pd.DataFrame) -> plt.Figure:
     )
     long["serie"] = long["serie"].map(libelles)
 
-    with sns.axes_style("whitegrid"):
-        figure, axe = plt.subplots(figsize=(7, 3.4))
-        sns.lineplot(
-            data=long, x="annee", y="fiches", hue="serie",
-            palette=[GRIS, NOIR], marker="o", linewidth=2, ax=axe,
-        )
+    figure, axe = plt.subplots(figsize=(7, 3.4))
+    sns.lineplot(
+        data=long, x="annee", y="fiches", hue="serie",
+        palette=[BLEU, ORANGE], marker="o", linewidth=2.4, ax=axe,
+    )
 
     if len(donnees) > 1:
-        for colonne, couleur in (("rappels", GRIS), ("listeria", NOIR)):
+        for colonne, couleur in couleurs.items():
             x = donnees["annee"].iloc[-2:]
             y = donnees[colonne].iloc[-2:]
-            # Le trait plein de Seaborn est d'abord masqué : sans cela il
-            # transparaît entre les tirets et le pointillé ne se voit pas.
-            axe.plot(x, y, color="white", linewidth=4, zorder=3)
+            # Le trait plein de Seaborn est d'abord masqué par le fond : sans
+            # cela il transparaît entre les tirets et le pointillé disparaît.
+            axe.plot(x, y, color=FOND, linewidth=4.5, zorder=3)
             axe.plot(x, y, color=couleur, linestyle=(0, (3, 2)),
-                     linewidth=2, zorder=4)
-            # Le masque a effacé les marqueurs des deux dernières années :
-            # on les repose, sinon 2025 paraîtrait aussi provisoire que 2026.
+                     linewidth=2.4, zorder=4)
             axe.plot(x, y, color=couleur, linestyle="none", marker="o",
                      markersize=6, zorder=5)
 
@@ -253,9 +297,11 @@ def figure_annees(donnees: pd.DataFrame) -> plt.Figure:
     axe.set_xlabel("année de publication")
     axe.set_xticks(donnees["annee"])
     axe.set_ylim(bottom=0)
-    axe.legend(title="", frameon=False, fontsize=8, loc="center left")
-    for bord in ("top", "right"):
-        axe.spines[bord].set_visible(False)
+    axe.grid(axis="y", color=GRILLE, linewidth=0.8)
+    axe.set_axisbelow(True)
+    legende = axe.legend(title="", frameon=False, fontsize=9, loc="center left")
+    for etiquette in legende.get_texts():
+        etiquette.set_color(ENCRE_DOUCE)
 
     # Valeurs aux extrémités seulement : une étiquette par point surchargerait
     # la courbe sans rien apprendre sur les années intermédiaires.
@@ -264,9 +310,10 @@ def figure_annees(donnees: pd.DataFrame) -> plt.Figure:
             x = donnees["annee"].iloc[position]
             y = donnees[colonne].iloc[position]
             axe.annotate(f"{y:,.0f}".replace(",", " "), (x, y),
-                         textcoords="offset points", xytext=(0, 7),
-                         ha="center", fontsize=9)
+                         textcoords="offset points", xytext=(0, 8),
+                         ha="center", fontsize=9, color=ENCRE)
 
+    applique_style(figure, axe)
     figure.tight_layout()
     return figure
 
@@ -364,7 +411,7 @@ def main() -> None:
         st.markdown(f"#### {titre}")
         st.caption("Part de chaque famille dans les rappels retenus — Q1")
         st.pyplot(figure_barres(par_categorie, "categorie", "rappels",
-                                "rappels publiés (nombre de fiches)"))
+                                "rappels publiés (nombre de fiches)", couleur=BLEU))
         st.caption(f"Source : {SOURCE}")
 
     # --- Q2 : risques ---
@@ -375,7 +422,7 @@ def main() -> None:
                     f"fréquent : {premier['part']:.0f} % des rappels")
         st.caption("Risques encourus les plus fréquents — un rappel peut en citer plusieurs — Q2")
         st.pyplot(figure_barres(risques, "risque", "rappels",
-                                "rappels publiés (nombre de fiches)"))
+                                "rappels publiés (nombre de fiches)", couleur=ORANGE))
         st.caption(
             "Les parts s'additionnent à plus de 100 % : un même rappel peut "
             f"citer plusieurs risques. Source : {SOURCE}"
@@ -448,8 +495,9 @@ def main() -> None:
         st.caption("Sous-catégories de la famille la plus rappelée — Q5")
         gauche, _ = st.columns(2)
         with gauche:
+            # Même teinte que les familles : ce bloc est un zoom du premier.
             st.pyplot(figure_barres(detail, "sous_categorie", "rappels",
-                                    "rappels publiés (nombre de fiches)"))
+                                    "rappels publiés (nombre de fiches)", couleur=BLEU))
             st.caption(f"Source : {SOURCE}")
 
     st.divider()

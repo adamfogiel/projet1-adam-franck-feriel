@@ -1,9 +1,16 @@
-# Thème figé : les graphiques Matplotlib sont rendus sur fond clair.
-# Sans ce fichier, un poste en mode sombre affiche des cadres blancs sur fond
-# noir, et la démonstration ne ressemble plus à ce qui a été préparé.
+# Thème sombre figé. Les figures Matplotlib sont rendues sur le même fond que
+# la page : sans ce fichier, un poste en mode clair afficherait des cadres
+# sombres sur fond blanc, et l'inverse sur un poste en mode sombre.
+#
+# Les valeurs viennent de la palette de référence validée (voir
+# docs/decisions.md) : plan de page #191919, plan secondaire #0b0b0b,
+# encre #efefef, accent = premier créneau catégoriel.
 [theme]
-base = "light"
-primaryColor = "#1a1a1a"
+base = "dark"
+backgroundColor = "#191919"
+secondaryBackgroundColor = "#0b0b0b"
+textColor = "#efefef"
+primaryColor = "#338ced"
 font = "sans serif"
 
 [browser]

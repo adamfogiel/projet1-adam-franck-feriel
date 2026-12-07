@@ -70,6 +70,37 @@ ici.
 
 ---
 
+## 2026-12-07 — Thème sombre et palette validée
+
+Le tableau de bord passe en fond sombre avec trois teintes, au lieu du
+monochrome gris et noir. La demande est esthétique ; les choix qui en
+découlent ne le sont pas.
+
+**Palette.** Les trois teintes employées — bleu `#338ced`, orange `#e76624`,
+vert d'eau `#00a888` — sont les trois premiers créneaux d'une palette de
+référence, retenus parce qu'ils passent les contrôles automatiques sur fond
+`#191919` : bande de luminosité, plancher de saturation, séparation pour les
+daltonismes (protanopie, deutéranopie, tritanopie) et contraste sur le fond.
+La vérification est outillée, pas jugée à l'œil. Pire paire après simulation
+du daltonisme : ΔE 12,8, au-dessus du seuil de 8.
+
+**Une série, une couleur.** Aucun graphique n'utilise de dégradé indexé sur la
+valeur. Sur des catégories sans ordre naturel — familles, risques, marques —
+foncer la plus grande barre encode la valeur deux fois, par la longueur et par
+la teinte, et gaspille le seul canal encore libre. Les teintes changent d'un
+graphique à l'autre, jamais à l'intérieur d'un graphique. Seule la vue
+temporelle en porte deux, parce qu'elle compare deux séries, et elle a une
+légende.
+
+Les sous-catégories alimentaires reprennent le bleu des familles : ce bloc est
+un zoom du premier, la teinte le dit.
+
+**Thème figé dans `.streamlit/config.toml`.** Les figures Matplotlib sont
+rendues sur le fond de la page. Sans ce fichier, un poste réglé en mode clair
+afficherait des cadres sombres sur fond blanc le jour de la démonstration.
+
+---
+
 ## À trancher cette semaine
 
 - [ ] **Schéma de `data/processed/rappels.parquet`** — Franck, avant toute
@@ -78,8 +109,8 @@ ici.
 - [ ] **Type de jointure entre les deux fichiers** — voir ANO-01 et ANO-02.
       Une jointure interne perd 34 % des rappels, une jointure gauche multiplie
       les lignes. Le choix se fait indicateur par indicateur et s'écrit ici.
-- [ ] **Sort de la valeur `sans marque`** — 9 % des fiches, voir ANO-04. À
-      trancher avant tout classement de marques (Q4).
+- [x] **Sort de la valeur `sans marque`** — tranché : mise à nul, voir
+      ANO-04. Le regroupement des graphies d'enseigne est traité en ANO-07.
 - [ ] **Méthode de regroupement de `marque_produit`** — voir Q4. La source
       étant déjà en minuscules, il s'agit d'un regroupement manuel sur les
       marques les plus fréquentes, pas d'une normalisation automatique.
