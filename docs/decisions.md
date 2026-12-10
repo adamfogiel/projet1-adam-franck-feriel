@@ -152,6 +152,29 @@ afficherait des cadres sombres sur fond blanc le jour de la démonstration.
 
 ---
 
+## 2026-12-10 — Soutenance reportée d'un mois
+
+La restitution orale passe du 11/12/2026 au 11/01/2027, sur décision du
+responsable pédagogique.
+
+Ce que le report change, et ce qu'il ne change pas. Le périmètre reste celui
+du cahier des charges : le délai supplémentaire sert à compléter ce qui
+manquait, pas à élargir le sujet. Les exigences souhaitées (vue
+cartographique TB-07, export CSV TB-08) deviennent atteignables, et sont donc
+remises à l'ordre du jour.
+
+Ce que le report a permis de reprendre, dans l'ordre où nous l'avons fait :
+
+1. Le notebook s'arrêtait après le profil du jeu de données. Quatre exigences
+   obligatoires — distributions, agrégations, hypothèses, jointure — n'étaient
+   que des titres. Elles sont écrites.
+2. Les hypothèses H1 et H2, laissées en attente depuis le 18/11, sont
+   formulées, testées et tranchées.
+3. `docs/questions.md` avait divergé du tableau de bord : numérotation
+   inversée entre Q3 et Q4, et une Q5 qui n'était pas celle affichée.
+
+---
+
 ## À trancher cette semaine
 
 - [ ] **Schéma de `data/processed/rappels.parquet`** — Franck, avant toute
