@@ -43,8 +43,8 @@ LIMITES = [
     "L'année en cours est **incomplète** : la comparer aux années pleines "
     "fabrique une baisse qui n'existe pas.",
     "Cinq champs (nature juridique, compensation, conduites, distributeurs, "
-    "zone) sont vides pour **2 192 fiches**. Les indicateurs qui les utilisent "
-    "affichent leur propre dénominateur.",
+    "zone) sont vides pour **1 954 des 19 025 fiches** retenues. Les "
+    "indicateurs qui les utilisent affichent leur propre dénominateur.",
     "Un rappel peut citer **plusieurs risques** : les parts du graphique des "
     "risques s'additionnent à plus de 100 %.",
     "Un classement de marques nomme des entreprises réelles. Une marque très "

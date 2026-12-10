@@ -211,10 +211,19 @@ def decoupe_multivalues(serie: pd.Series) -> pd.Series:
 def extrait_drapeaux(df: pd.DataFrame) -> pd.DataFrame:
     """Transforme les champs métier multivalués en booléens nommés.
 
-    Ces cinq champs sont vides pour les 2 192 fiches en `numero_version = 0` —
-    exactement les mêmes lignes dans les cinq cas, vérifié. `fiche_complete`
-    marque ces lignes, et les booléens y restent nuls plutôt que faux : une
-    fiche sans information n'est pas une fiche sans remboursement.
+    Ces champs sont vides pour les 2 192 fiches en `numero_version = 0` du
+    fichier brut, dont 1 954 subsistent après le filtre de période.
+
+    La coïncidence est exacte pour quatre d'entre eux : conduites à tenir,
+    modalités de compensation, nature juridique et zone géographique sont
+    vides sur exactement les mêmes lignes. `distributeurs` en compte deux de
+    plus, qui portent la chaîne littérale « none » hors version 0. Ces deux
+    lignes ne changent aucun indicateur, mais écrire que les cinq champs
+    coïncident serait inexact.
+
+    `fiche_complete` marque ces lignes, et les booléens y restent nuls plutôt
+    que faux : une fiche sans information n'est pas une fiche sans
+    remboursement.
     """
     df = df.copy()
     df["fiche_complete"] = df["numero_version"].astype(str) != "0"
