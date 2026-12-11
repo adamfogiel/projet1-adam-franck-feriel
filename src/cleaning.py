@@ -203,21 +203,27 @@ def joint_produits(fiches: pd.DataFrame, produits: pd.DataFrame, rapport: dict |
         how="left",
         indicator=True,
     ).query("_merge == 'left_only'"))
+    jointe = fiches.merge(
+        compte,
+        on=["numero_fiche", "numero_version"],
+        how="left",
+        validate="one_to_one",
+    )
 
-    jointe = fiches.merge(compte, on=["numero_fiche", "numero_version"], how="left")
     if len(jointe) != avant:
         raise ValueError(
             f"la jointure a changé le nombre de lignes : {avant} -> {len(jointe)}. "
             "La clé n'est pas unique côté produits, revoir l'agrégat."
         )
+
     jointe["nb_produits_gtin"] = jointe["nb_produits_gtin"].fillna(0).astype("Int32")
     jointe["a_code_barres"] = jointe["nb_produits_gtin"] > 0
+
     if rapport is not None:
         rapport["produits_orphelins"] = orphelins
         rapport["cles_communes"] = int((jointe["nb_produits_gtin"] > 0).sum())
+
     return jointe
-
-
 COLONNES_FINALES = [
     "numero_fiche", "date_publication", "annee", "mois",
     "categorie_produit", "sous_categorie_produit", "marque_produit",
