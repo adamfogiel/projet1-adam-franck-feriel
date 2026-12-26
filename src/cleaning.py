@@ -85,6 +85,14 @@ GROUPES_MARQUES = {
 MOTIF_SYSTEME_U = r"\bu\b|systeme u|système u|super u|hyper u|u express"
 MOTIF_CORSE = r"pecurinu|muntagnolu|ghisoni|fium'orbu"
 
+#: Homonymes : mentions qui contiennent le nom d'une enseigne sans la désigner.
+#: « domaine picard » est une charcuterie vendue chez Auchan, Carrefour ou
+#: Leclerc, sans rapport avec les surgelés Picard. La clé est un nom de
+#: GROUPES_MARQUES, le motif est cherché entre frontières de mot.
+HOMONYMES = {
+    "picard": r"domaine picard",
+}
+
 #: Au-delà, l'écart entre fin de commercialisation et publication n'est pas
 #: un délai de rappel mais une date aberrante.
 DELAI_MAX_JOURS = 3650
@@ -161,10 +169,12 @@ def rattache_enseigne(valeur: str) -> str:
 
     Une mention non reconnue n'est jamais réécrite : le regroupement ne porte
     que sur la liste explicite de GROUPES_MARQUES, et les milliers de marques
-    de fabricants restent telles que la source les écrit.
+    de fabricants restent telles que la source les écrit. Les homonymes connus
+    (HOMONYMES) ne sont pas rattachés non plus.
     """
     for nom, motif in GROUPES_MARQUES.items():
-        if re.search(rf"\b(?:{motif})\b", valeur):
+        homonyme = nom in HOMONYMES and re.search(rf"\b(?:{HOMONYMES[nom]})\b", valeur)
+        if not homonyme and re.search(rf"\b(?:{motif})\b", valeur):
             return nom
     if re.search(MOTIF_SYSTEME_U, valeur) and not re.search(MOTIF_CORSE, valeur):
         return "système u"
@@ -198,7 +208,8 @@ def normalise_marques(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     marques = df["marque_produit"].astype("string").str.strip().str.replace(r"\s+", " ", regex=True)
     marques = marques.where(~marques.str.lower().isin(MARQUES_VIDES))
-    df["marque_produit"] = marques.map(rattache_enseigne, na_action="ignore")
+    # `map` rend une colonne `object` : le contrat de données impose `string`.
+    df["marque_produit"] = marques.map(rattache_enseigne, na_action="ignore").astype("string")
     return df
 
 
