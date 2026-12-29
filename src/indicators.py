@@ -220,3 +220,18 @@ def marques_recurrentes(df: pd.DataFrame, n: int = 15) -> pd.DataFrame:
             "risque_dominant": risques.index[0] if len(risques) else "—",
         })
     return pd.DataFrame(lignes)
+
+# Feriel : rappels par mois (question Q4)
+def rappels_par_mois(df: pd.DataFrame) -> pd.DataFrame:
+    """Compte le nombre de rappels pour chaque mois (question Q4)."""
+    # numero_fiche est unique : on compte des rappels, pas des lignes.
+    compte = df.groupby("mois")["numero_fiche"].nunique()
+
+    tableau = compte.reset_index()
+    tableau.columns = ["mois", "rappels"]
+
+    # Le dernier mois n'est pas fini : on le signale pour éviter une fausse baisse.
+    dernier_mois = tableau["mois"].max()
+    tableau["incomplet"] = tableau["mois"] == dernier_mois
+
+    return tableau
