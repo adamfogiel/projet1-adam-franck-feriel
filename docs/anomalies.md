@@ -90,7 +90,8 @@ Modèle à recopier pour chaque entrée :
 - **Ampleur** : 1 743 fiches sur 19 263, soit **9,0 %**.
 - **Cause probable** : produits vendus en vrac ou non marqués, saisis avec une
   valeur conventionnelle plutôt qu'un vide.
-- **Traitement retenu** : à décider. Traitée comme une marque, elle arriverait
+- **Traitement retenu** : **mise à nul** dans `normalise_marques()`.
+  Traitée comme une marque, elle arriverait
   en tête de tout classement.
 - **Impact sur l'analyse** : fausse directement la question Q4. Son sort doit
   être tranché avant tout classement de marques.
@@ -141,9 +142,45 @@ recherche, et de décrire en soutenance un nettoyage qui n'a pas eu lieu.
   la période 19/01/2018 → 18/11/2026. Le contrôle reste à refaire sur les deux
   colonnes de dates de commercialisation avant de conclure.
 
+## ANO-07 — Une même enseigne éclatée en dizaines de graphies
+
+- **Colonnes concernées** : `marque_produit`
+- **Description** : une enseigne n'est pas écrite d'une seule façon. Carrefour
+  apparaît sous **52 graphies** (`carrefour`, `carrefour market`, `carrefour
+  city`, `carrefour bio`…), Leclerc sous **96** (`e.leclerc`, `e. leclerc
+  thionville`, `centre e. leclerc de gouesnou`…), Système U sous **28**
+  (`u`, `marque u`, `u saveurs`, `super u vertou`, `système u`…). Beaucoup de
+  graphies incluent le nom du magasin qui a déclaré le rappel.
+- **Ampleur** : Carrefour totalise **415 rappels**, dont 68 seulement sous la
+  graphie exacte. Leclerc : 195 rappels, dont 13 sous `leclerc`. Système U :
+  290 rappels, dont 186 sous `u`.
+- **Cause probable** : champ de saisie libre, rempli par le déclarant. Rien
+  n'impose une liste fermée d'enseignes.
+- **Traitement retenu** : **regroupé**, dans `normalise_marques()`. Une liste
+  explicite de 23 enseignes et constructeurs (`GROUPES_MARQUES`) est cherchée
+  entre frontières de mot, et toute graphie reconnue est rattachée à un nom
+  unique. Les frontières de mot sont indispensables : sans elles `cora`
+  avalerait `coraya` et les coquilles `coraillées`, `aldi` attraperait
+  `realdiet` et `baruffaldi`, `ford` prendrait `comforder`.
+  Système U est traité à part : son nom de marque est la lettre `u` seule, qui
+  est aussi l'article défini corse — `u pecurinu`, `ghisoni u fium'orbu` sont
+  des fromages et sont explicitement exclus.
+- **Impact sur l'analyse** : **le classement des marques change de tête.**
+  Avant regroupement il donnait Adelie (249), Auchan (243), Netto (192) ;
+  Carrefour et Leclerc n'y figuraient pas. Après, Carrefour arrive premier
+  avec 415 rappels. Sans ce traitement, le classement mesurait la tenue du
+  formulaire plutôt que la fréquence des rappels.
+  Aucun autre indicateur n'est touché : volumes, risques, délais, taux de
+  remboursement et périmètre métier sont identiques avant et après.
+- **Limites du traitement, à énoncer avec le classement** : le regroupement ne
+  couvre que les enseignes listées, donc une marque de fabricant éclatée reste
+  sous-comptée ; et une fiche citant plusieurs marques dans le même champ est
+  rattachée à la première reconnue.
+
 ## À ouvrir ensuite
 
-- Variantes d'écriture des marques. La source est déjà en minuscules : passer
+- ~~Variantes d'écriture des marques.~~ **Traité, voir ANO-07.**
+  Note d'origine : La source est déjà en minuscules : passer
   en minuscules et rogner les espaces ne change rien (6 505 marques distinctes
   avant comme après). Les variantes sont donc orthographiques, pas typographiques,
   et demandent un regroupement manuel sur les marques les plus fréquentes.
