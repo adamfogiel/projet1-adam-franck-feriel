@@ -18,7 +18,7 @@ def test_rappels_par_mois():
     assert list(resultat["mois"]) == ["2026-10", "2026-11"]
     assert list(resultat["rappels"]) == [2, 1]
     assert list(resultat["incomplet"]) == [False, True]
-    
+
 
 # Feriel : test des rappels par famille et par année (issue 26)
 def test_categorie_par_annee():
@@ -35,3 +35,21 @@ def test_categorie_par_annee():
 
     assert list(resultat["rappels"]) == [2, 1, 1]
     assert list(resultat["part"]) == [66.7, 33.3, 100.0]
+
+
+    # Feriel : test du délai de rappel par famille (issue 29)
+def test_delai_par_categorie():
+    # Alimentation : délais de 2, 4 et 60 jours. Jouets : 100 jours et un inconnu.
+    exemple = pd.DataFrame({
+        "numero_fiche": ["A1", "A2", "A3", "A4", "A5"],
+        "categorie_produit": [
+            "alimentation", "alimentation", "alimentation", "jouets", "jouets",
+        ],
+        "delai_rappel_jours": pd.array([2, 4, 60, 100, None], dtype="Int32"),
+    })
+
+    resultat = indicators.delai_par_categorie(exemple)
+
+    assert list(resultat["rappels"]) == [3, 1]
+    assert list(resultat["delai_median"]) == [4, 100]
+    assert list(resultat["part_tardif"]) == [33.3, 100.0]
