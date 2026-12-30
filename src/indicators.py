@@ -235,3 +235,16 @@ def rappels_par_mois(df: pd.DataFrame) -> pd.DataFrame:
     tableau["incomplet"] = tableau["mois"] == dernier_mois
 
     return tableau
+
+# Feriel : rappels par famille et par année (issue 26)
+def categorie_par_annee(df: pd.DataFrame) -> pd.DataFrame:
+    """Compte les rappels par année et par famille, avec leur part (EF-04)."""
+    groupes = df.groupby(["annee", "categorie_produit"], observed=True)
+    tableau = groupes["numero_fiche"].nunique().reset_index()
+    tableau.columns = ["annee", "categorie", "rappels"]
+
+    # Les années n'ont pas le même total : la part permet de les comparer.
+    total_annee = tableau.groupby("annee")["rappels"].transform("sum")
+    tableau["part"] = (100 * tableau["rappels"] / total_annee).round(1)
+
+    return tableau
