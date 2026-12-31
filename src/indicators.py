@@ -267,3 +267,14 @@ def delai_par_categorie(df: pd.DataFrame) -> pd.DataFrame:
     tableau["part_tardif"] = (100 * groupes["tardif"].mean()).round(1).to_list()
 
     return tableau
+
+# Feriel : part de rappels tardifs par année (issue 33)
+def part_tardif_par_annee(df: pd.DataFrame) -> pd.DataFrame:
+    """Part de rappels publiés plus de 30 jours après la fin de la vente."""
+    connus = df[df["delai_rappel_jours"].notna()].copy()
+    connus["tardif"] = connus["delai_rappel_jours"] > SEUIL_TARDIF_JOURS
+
+    tableau = (100 * connus.groupby("annee")["tardif"].mean()).round(1).reset_index()
+    tableau.columns = ["annee", "part_tardif"]
+
+    return tableau

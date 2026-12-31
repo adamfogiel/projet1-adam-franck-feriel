@@ -53,3 +53,16 @@ def test_delai_par_categorie():
     assert list(resultat["rappels"]) == [3, 1]
     assert list(resultat["delai_median"]) == [4, 100]
     assert list(resultat["part_tardif"]) == [33.3, 100.0]
+
+
+    # Feriel : test de la part de rappels tardifs par année (issue 33)
+def test_part_tardif_par_annee():
+    # 2025 : délais de 5 et 40 jours. 2026 : 50 jours et un inconnu.
+    exemple = pd.DataFrame({
+        "annee": [2025, 2025, 2026, 2026],
+        "delai_rappel_jours": pd.array([5, 40, 50, None], dtype="Int32"),
+    })
+
+    resultat = indicators.part_tardif_par_annee(exemple)
+
+    assert list(resultat["part_tardif"]) == [50.0, 100.0]
