@@ -77,3 +77,12 @@ def test_borne_delai_aberrant():
     resultat = indicators.borne_delai_aberrant(exemple)
 
     assert resultat == 60
+
+    # Feriel : test du comptage des textes différents (issues 27 et 28)
+def test_texte_libre():
+    # 4 fiches : deux fois "listeria", une fois "verre", une case vide.
+    exemple = pd.DataFrame({"motif": ["listeria", "listeria", "verre", None]})
+
+    resultat = indicators.texte_libre(exemple, "motif")
+
+    assert resultat == {"differents": 2, "vides": 1}

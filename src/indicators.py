@@ -287,3 +287,11 @@ def borne_delai_aberrant(df: pd.DataFrame) -> float:
     q3 = delai.quantile(0.75)
 
     return q3 + 1.5 * (q3 - q1)
+
+# Feriel : une colonne est-elle du texte libre ? (issues 27 et 28)
+def texte_libre(df: pd.DataFrame, colonne: str) -> dict:
+    """Compte les textes différents et les cases vides d'une colonne."""
+    differents = df[colonne].nunique()
+    vides = int(df[colonne].isna().sum())
+
+    return {"differents": differents, "vides": vides}
