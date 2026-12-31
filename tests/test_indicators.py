@@ -66,3 +66,14 @@ def test_part_tardif_par_annee():
     resultat = indicators.part_tardif_par_annee(exemple)
 
     assert list(resultat["part_tardif"]) == [50.0, 100.0]
+
+    # Feriel : test de la borne des délais aberrants (issue 17)
+def test_borne_delai_aberrant():
+    # Délais : 0, 10, 20, 30, 40 et un inconnu. Q1 = 10, Q3 = 30.
+    exemple = pd.DataFrame({
+        "delai_rappel_jours": pd.array([0, 10, 20, 30, 40, None], dtype="Int32"),
+    })
+
+    resultat = indicators.borne_delai_aberrant(exemple)
+
+    assert resultat == 60

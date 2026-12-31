@@ -278,3 +278,12 @@ def part_tardif_par_annee(df: pd.DataFrame) -> pd.DataFrame:
     tableau.columns = ["annee", "part_tardif"]
 
     return tableau
+
+# Feriel : borne haute des délais aberrants (issue 17)
+def borne_delai_aberrant(df: pd.DataFrame) -> float:
+    """Borne haute du délai : Q3 + 1,5 fois l'écart interquartile."""
+    delai = df["delai_rappel_jours"].dropna()
+    q1 = delai.quantile(0.25)
+    q3 = delai.quantile(0.75)
+
+    return q3 + 1.5 * (q3 - q1)
